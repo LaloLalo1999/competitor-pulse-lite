@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.claude/
+.codex/
+.hermes/
+dist/
+frontend/dist/
+npm-debug.log*

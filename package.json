@@ -1,0 +1,33 @@
+{
+  "name": "competitor-pulse-lite",
+  "version": "1.0.0",
+  "description": "Sistema multi-agente para monitoreo de cambios en sitios web de competidores. Construido sobre Cloudflare Workers, Durable Objects, Browser Run, R2 y OpenRouter (vía Cloudflare AI Gateway).",
+  "main": "src/index.ts",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^2.0.47",
+    "agents": "^0.12.4",
+    "diff": "^9.0.0",
+    "hono": "^4.12.18",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260514.1",
+    "@types/node": "^25.8.0",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.91.0"
+  }
+}

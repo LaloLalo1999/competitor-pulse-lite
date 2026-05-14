@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "competitor-pulse",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "Orchestrator", "class_name": "OrchestratorAgent" }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["OrchestratorAgent"]
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "SNAPSHOTS",
+      "bucket_name": "competitor-pulse-snapshots"
+    }
+  ],
+
+  "ai": {
+    "binding": "AI"
+  },
+
+  "vars": {
+    "CF_ACCOUNT_ID": "48f381bf59212dbd98d2b424ba4b9a04",
+    "AI_GATEWAY_SLUG": "competitor-pulse",
+    "BROWSER_RUN_BASE": "https://api.cloudflare.com/client/v4/accounts"
+  },
+
+  "triggers": {
+    "crons": ["*/30 * * * *"]
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}
