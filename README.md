@@ -18,6 +18,7 @@ Sistema multi-agente para monitoreo de cambios en sitios web de competidores. Co
 | [docs/05-SECURITY.md](docs/05-SECURITY.md) | Evaluación de seguridad (OWASP, SSRF, secrets) |
 | [docs/06-SCALABILITY.md](docs/06-SCALABILITY.md) | Evaluación de escalabilidad + cuellos de botella |
 | [docs/07-VALIDATION-NOTES.md](docs/07-VALIDATION-NOTES.md) | Notas de investigación validadas contra documentación oficial |
+| [docs/08-HANDOFF.md](docs/08-HANDOFF.md) | Estado actual, comandos y siguientes pasos |
 
 ## Stack tecnológico
 
