@@ -85,31 +85,39 @@ Headers: X-Auth-Token
 ### Disparar scraping manual
 
 ```
-POST /api/run-now
-Headers: X-Auth-Token
-
-→ 202
-{ "started_at": 1747234567890, "urls_count": 5 }
-```
-
-No espera resultado; resultados llegan por WebSocket.
-
-### Historial de una URL
-
-```
-GET /api/urls/:id/history?limit=20
+POST /api/run-round
 Headers: X-Auth-Token
 
 → 200
 {
-  "url_id": "abc-123",
+  "checked": 5,
+  "changed": 2,
+  "unchanged": 3,
+  "errors": []
+}
+```
+
+Es síncrono para la demo: ejecuta Browser Run, guarda snapshots en R2, calcula hash/diff y genera resumen LLM antes de responder.
+
+### Eventos recientes
+
+```
+GET /api/events?limit=20
+Headers: X-Auth-Token
+
+→ 200
+{
   "events": [
     {
       "id": "evt-1",
+      "url_id": "abc-123",
+      "url": "https://vercel.com/pricing",
+      "label": "Vercel pricing",
       "detected_at": 1747234567890,
       "diff_size": 12,
       "summary": "Cambio en pricing del plan Pro de $20 a $25/mes",
-      "model_used": "google/gemma-4-31b-it:free"
+      "model_used": "openrouter/free",
+      "r2_key_new": "snapshots/abc-123/1747234567890-deadbeef.md"
     }
   ]
 }
@@ -203,7 +211,7 @@ Adicionalmente: Cloudflare ya bloquea Browser Run a redes privadas en su lado.
 | Endpoint | Límite | Razón |
 |---|---|---|
 | `POST /api/urls` | 10 req/min por token | Evitar abuse de registro |
-| `POST /api/run-now` | 1 req/min por token | Proteger Browser Run quota |
+| `POST /api/run-round` | 1 req/min por token | Proteger Browser Run quota |
 | `GET /api/urls/*` | sin límite | Read-only barato |
 | WS conexiones | 100 simultáneas | DO `connections` limit |
 
@@ -237,7 +245,7 @@ curl -X POST https://competitor-pulse.workers.dev/api/urls \
   -d '{"url":"https://vercel.com/pricing","label":"Vercel"}'
 
 # Disparar scrape
-curl -X POST https://competitor-pulse.workers.dev/api/run-now \
+curl -X POST https://competitor-pulse.workers.dev/api/run-round \
   -H "X-Auth-Token: $TOKEN"
 
 # Listar resultados

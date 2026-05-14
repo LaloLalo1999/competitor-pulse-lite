@@ -33,3 +33,25 @@ export type UrlListResponse = {
   urls: WatchedUrl[];
   stats: Stats;
 };
+
+export type ChangeEvent = {
+  id: string;
+  url_id: string;
+  url: string;
+  label: string | null;
+  detected_at: number;
+  prev_hash: string | null;
+  new_hash: string;
+  diff_size: number | null;
+  r2_key_prev: string | null;
+  r2_key_new: string;
+  summary: string | null;
+  model_used: string | null;
+};
+
+export type RunRoundResult = {
+  checked: number;
+  changed: number;
+  unchanged: number;
+  errors: Array<{ url_id: string; url: string; error: string }>;
+};

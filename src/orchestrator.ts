@@ -1,10 +1,14 @@
 import { Agent } from "agents";
-import type { Env, Stats, UrlListResponse, WatchedUrl } from "./types";
+import { createPatch } from "diff";
+import type { ChangeEvent, Env, RunRoundResult, Stats, UrlListResponse, WatchedUrl } from "./types";
 
 type WatchedUrlRow = Omit<WatchedUrl, "latest_summary">;
 type LatestSummaryRow = { url_id: string; summary: string | null };
 type CountRow = { count: number };
 type StatRow = { key: string; value: number };
+type ChangeEventRow = Omit<ChangeEvent, "url" | "label"> & { url: string; label: string | null };
+
+const OPENROUTER_MODEL = "openrouter/free";
 
 export class OrchestratorAgent extends Agent<Env> {
   async onStart() {
@@ -83,6 +87,31 @@ export class OrchestratorAgent extends Agent<Env> {
     };
   }
 
+  async listEvents(limit = 25): Promise<{ events: ChangeEvent[] }> {
+    const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 100);
+    const rows = this.sql<ChangeEventRow>`
+      SELECT
+        ce.id,
+        ce.url_id,
+        wu.url,
+        wu.label,
+        ce.detected_at,
+        ce.prev_hash,
+        ce.new_hash,
+        ce.diff_size,
+        ce.r2_key_prev,
+        ce.r2_key_new,
+        ce.summary,
+        ce.model_used
+      FROM change_events ce
+      JOIN watched_urls wu ON wu.id = ce.url_id
+      ORDER BY ce.detected_at DESC
+      LIMIT ${safeLimit}
+    `;
+
+    return { events: rows };
+  }
+
   async addUrl(
     input: { url: string; label?: string | null }
   ): Promise<
@@ -106,6 +135,28 @@ export class OrchestratorAgent extends Agent<Env> {
     return { ok: true, id, url: input.url, scraped_immediately: false };
   }
 
+  async runRound(): Promise<RunRoundResult> {
+    const urls = this.sql<WatchedUrlRow>`
+      SELECT id, url, label, created_at, last_scraped_at, last_hash, last_changed_at, status
+      FROM watched_urls
+      WHERE status = 'active'
+      ORDER BY created_at ASC
+    `;
+
+    const settled = await Promise.all(urls.map((url) => this.scrapeOne(url)));
+
+    return settled.reduce<RunRoundResult>(
+      (acc, result) => {
+        acc.checked += 1;
+        if (result.status === "changed") acc.changed += 1;
+        if (result.status === "unchanged") acc.unchanged += 1;
+        if (result.status === "error") acc.errors.push(result.error);
+        return acc;
+      },
+      { checked: 0, changed: 0, unchanged: 0, errors: [] }
+    );
+  }
+
   private getStats(totalUrls: number): Stats {
     const rows = this.sql<StatRow>`SELECT key, value FROM stats`;
     const stats = new Map(rows.map((row) => [row.key, row.value]));
@@ -118,4 +169,166 @@ export class OrchestratorAgent extends Agent<Env> {
       total_llm_calls: stats.get("total_llm_calls") ?? 0
     };
   }
+
+  private async scrapeOne(
+    watched: WatchedUrlRow
+  ): Promise<
+    | { status: "changed"; eventId: string }
+    | { status: "unchanged" }
+    | { status: "error"; error: { url_id: string; url: string; error: string } }
+  > {
+    try {
+      const markdown = await this.fetchMarkdown(watched.url);
+      const now = Date.now();
+      const hash = await sha256(markdown);
+      const key = `snapshots/${watched.id}/${now}-${hash.slice(0, 12)}.md`;
+
+      await this.env.SNAPSHOTS.put(key, markdown, {
+        httpMetadata: { contentType: "text/markdown; charset=utf-8" },
+        customMetadata: { url: watched.url, hash }
+      });
+
+      this.incrementStat("total_scrapes");
+
+      if (watched.last_hash === hash) {
+        this.sql`
+          UPDATE watched_urls
+          SET last_scraped_at = ${now}
+          WHERE id = ${watched.id}
+        `;
+        return { status: "unchanged" };
+      }
+
+      const previous = await this.loadPreviousSnapshot(watched.id);
+      const diff = previous
+        ? createPatch(`${watched.label ?? watched.url}.md`, previous.markdown, markdown)
+        : "Initial snapshot captured.";
+
+      const summary = await this.summarizeChange(watched, diff, previous === null);
+      const eventId = crypto.randomUUID();
+
+      this.sql`
+        INSERT INTO change_events (
+          id, url_id, detected_at, prev_hash, new_hash, diff_size,
+          r2_key_prev, r2_key_new, summary, model_used
+        )
+        VALUES (
+          ${eventId}, ${watched.id}, ${now}, ${watched.last_hash}, ${hash}, ${diff.length},
+          ${previous?.key ?? null}, ${key}, ${summary}, ${OPENROUTER_MODEL}
+        )
+      `;
+
+      this.sql`
+        UPDATE watched_urls
+        SET last_scraped_at = ${now}, last_hash = ${hash}, last_changed_at = ${now}
+        WHERE id = ${watched.id}
+      `;
+
+      this.incrementStat("total_changes");
+      this.incrementStat("total_llm_calls");
+
+      return { status: "changed", eventId };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown_error";
+      console.error(JSON.stringify({ level: "error", message: "scrape_failed", url: watched.url, error: message }));
+      this.sql`UPDATE watched_urls SET status = 'error', last_scraped_at = ${Date.now()} WHERE id = ${watched.id}`;
+      return { status: "error", error: { url_id: watched.id, url: watched.url, error: message } };
+    }
+  }
+
+  private async fetchMarkdown(url: string): Promise<string> {
+    if (!this.env.BROWSER_RUN_TOKEN) {
+      throw new Error("missing_browser_run_token");
+    }
+
+    const endpoint = `${this.env.BROWSER_RUN_BASE}/${this.env.CF_ACCOUNT_ID}/browser-rendering/markdown`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${this.env.BROWSER_RUN_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ url })
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | { success?: boolean; result?: unknown; errors?: Array<{ message?: string }> }
+      | null;
+
+    if (!response.ok || !payload?.success || typeof payload.result !== "string") {
+      const reason = payload?.errors?.[0]?.message ?? `browser_run_http_${response.status}`;
+      throw new Error(reason);
+    }
+
+    return payload.result.trim();
+  }
+
+  private async loadPreviousSnapshot(urlId: string): Promise<{ key: string; markdown: string } | null> {
+    const previous = this.sql<{ r2_key_new: string }>`
+      SELECT r2_key_new
+      FROM change_events
+      WHERE url_id = ${urlId}
+      ORDER BY detected_at DESC
+      LIMIT 1
+    `[0];
+
+    if (!previous?.r2_key_new) return null;
+
+    const object = await this.env.SNAPSHOTS.get(previous.r2_key_new);
+    if (!object) return null;
+
+    return { key: previous.r2_key_new, markdown: await object.text() };
+  }
+
+  private async summarizeChange(watched: WatchedUrlRow, diff: string, isInitial: boolean): Promise<string> {
+    if (!this.env.OPENROUTER_TOKEN || !this.env.CF_AIG_TOKEN) {
+      return isInitial ? "Initial snapshot captured." : "Change detected. LLM summary unavailable.";
+    }
+
+    const endpoint = `https://gateway.ai.cloudflare.com/v1/${this.env.CF_ACCOUNT_ID}/${this.env.AI_GATEWAY_SLUG}/openrouter/v1/chat/completions`;
+    const prompt = [
+      "Summarize this competitor website change for a product team.",
+      "Return Spanish, max 3 concise bullets, no markdown table.",
+      `URL: ${watched.url}`,
+      `Initial snapshot: ${isInitial ? "yes" : "no"}`,
+      "Diff:",
+      diff.slice(0, 12000)
+    ].join("\n");
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${this.env.OPENROUTER_TOKEN}`,
+        "cf-aig-authorization": `Bearer ${this.env.CF_AIG_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: OPENROUTER_MODEL,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 180
+      })
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | { choices?: Array<{ message?: { content?: string | null } }>; error?: { message?: string } }
+      | null;
+
+    if (!response.ok) {
+      const reason = payload?.error?.message ?? `openrouter_http_${response.status}`;
+      console.warn(JSON.stringify({ level: "warn", message: "summary_failed", reason }));
+      return isInitial ? "Initial snapshot captured." : "Change detected. Summary request failed.";
+    }
+
+    return payload?.choices?.[0]?.message?.content?.trim() || "Change detected.";
+  }
+
+  private incrementStat(key: string) {
+    this.sql`UPDATE stats SET value = value + 1 WHERE key = ${key}`;
+  }
+}
+
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

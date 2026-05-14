@@ -57,6 +57,17 @@ app.post("/api/urls", async (c) => {
   );
 });
 
+app.get("/api/events", async (c) => {
+  const limit = Number(c.req.query("limit") ?? "25");
+  const orchestrator = await getOrchestrator(c.env);
+  return c.json(await orchestrator.listEvents(Number.isFinite(limit) ? limit : 25));
+});
+
+app.post("/api/run-round", async (c) => {
+  const orchestrator = await getOrchestrator(c.env);
+  return c.json(await orchestrator.runRound());
+});
+
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 app.onError((error, c) => {
@@ -68,4 +79,10 @@ function getOrchestrator(env: Env) {
   return getAgentByName<Env, OrchestratorAgent>(env.Orchestrator, "global");
 }
 
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledEvent, env: Env) {
+    const orchestrator = await getOrchestrator(env);
+    await orchestrator.runRound();
+  }
+};
