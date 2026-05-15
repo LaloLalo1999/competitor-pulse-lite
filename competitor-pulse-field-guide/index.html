@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CompetitorPulse Field Guide</title>
+
+  <!-- Google Fonts: Bricolage Grotesque · DM Sans · JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+
+  <!--
+    CUSTOMIZE PER COURSE — change only the three accent variables below.
+    Options:
+      vermillion  #D94F30 / #C4432A / #FDEEE9 / #E8836C  (default)
+      coral       #E06B56 / #C85A47 / #FDECEA / #E89585
+      teal        #2A7B9B / #1F6280 / #E4F2F7 / #5A9DB8
+      amber       #D4A843 / #BF9530 / #FDF5E0 / #E0C070
+      forest      #2D8B55 / #226B41 / #E8F5EE / #5AAD7A
+  -->
+  <style>
+    :root {
+      --color-accent:       #2A7B9B;
+      --color-accent-hover: #1F6280;
+      --color-accent-light: #E4F2F7;
+      --color-accent-muted: #5A9DB8;
+    }
+  </style>
+
+  <script src="main.js" defer></script>
+</head>
+<body>
+
+  <nav class="nav" id="nav">
+    <div class="progress-bar" id="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+    <div class="nav-inner">
+      <span class="nav-title">CompetitorPulse Field Guide</span>
+      <div class="nav-dots" id="nav-dots" role="tablist">
+        <!--
+          One <button> per module. Replace MODULE_N_NAME with the actual module title.
+
+          <button class="nav-dot" data-target="module-1" data-tooltip="MODULE_1_NAME" role="tab" aria-label="Module 1: MODULE_1_NAME"></button>
+          <button class="nav-dot" data-target="module-2" data-tooltip="MODULE_2_NAME" role="tab" aria-label="Module 2: MODULE_2_NAME"></button>
+          ...
+        -->
+        <button class="nav-dot" data-target="module-1" data-tooltip="From Click to Change" role="tab" aria-label="Module 1: From Click to Change"></button>
+        <button class="nav-dot" data-target="module-2" data-tooltip="The Cast of Characters" role="tab" aria-label="Module 2: The Cast of Characters"></button>
+        <button class="nav-dot" data-target="module-3" data-tooltip="The Orchestrator Memory" role="tab" aria-label="Module 3: The Orchestrator Memory"></button>
+        <button class="nav-dot" data-target="module-4" data-tooltip="Outside Services" role="tab" aria-label="Module 4: Outside Services"></button>
+        <button class="nav-dot" data-target="module-5" data-tooltip="Guardrails and Evidence" role="tab" aria-label="Module 5: Guardrails and Evidence"></button>
+        <button class="nav-dot" data-target="module-6" data-tooltip="Debugging the System" role="tab" aria-label="Module 6: Debugging the System"></button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- modules/*.html content is assembled here by build.sh -->
+<section class="module" id="module-1">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">01</span>
+      <h1 class="module-title">From One Button Click to a Competitor Alert</h1>
+      <p class="module-subtitle">CompetitorPulse Lite watches public web pages, notices when they change, and turns those changes into evidence plus a short AI summary.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">The product, in plain language</h2>
+      <p>Imagine a lookout tower for competitor pages. You register a pricing page or changelog, click Run now, and the system checks whether the page changed since the last snapshot.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/edge-monitoring-map.png" alt="Illustration of a dashboard sending monitoring work through an edge worker to external services" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">The real app has two halves: a browser <span class="term" data-definition="A frontend is the part of an app people see and click. In this project it is the React dashboard.">frontend</span> and a Cloudflare <span class="term" data-definition="A Worker is code that runs on Cloudflare's edge network instead of on one fixed server.">Worker</span> backend that performs the monitoring.</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The core journey</h2>
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"You enter the backend URL and demo token in the dashboard"},
+        {"highlight":"flow-actor-1","label":"The dashboard asks for URLs, events, and health","packet":true,"from":"actor-1","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"The Worker checks the token and routes the request","packet":true,"from":"actor-2","to":"actor-3"},
+        {"highlight":"flow-actor-3","label":"The Orchestrator reads its stored URLs and event records"},
+        {"highlight":"flow-actor-1","label":"The dashboard displays metrics, summaries, and diff evidence","packet":true,"from":"actor-3","to":"actor-1"}
+      ]'>
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1"><div class="flow-actor-icon">UI</div><span>React dashboard</span></div>
+          <div class="flow-actor" id="flow-actor-2"><div class="flow-actor-icon">W</div><span>Hono Worker</span></div>
+          <div class="flow-actor" id="flow-actor-3"><div class="flow-actor-icon">O</div><span>Orchestrator</span></div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to begin</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The dashboard asks for three things at once</h2>
+      <p>The frontend acts like a personal assistant making several phone calls at the same time. That matters because one slow endpoint should not force the dashboard to wait sequentially for every other piece.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">async</span> <span class="code-keyword">function</span> <span class="code-function">fetchDashboardData</span>(config: ApiConfig): Promise&lt;DashboardData&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> [health, urlResponse, eventResponse] = <span class="code-keyword">await</span> Promise.<span class="code-function">all</span>([</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;Health&gt;(config, <span class="code-string">'/health'</span>),</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;{ urls?: WatchedUrl[]; stats?: Stats }&gt;(config, <span class="code-string">'/api/urls'</span>),</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;{ events?: ChangeEvent[] }&gt;(config, <span class="code-string">'/api/events?limit=30'</span>),</span>
+<span class="code-line">  ]);</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">return</span> {</span>
+<span class="code-line">    health,</span>
+<span class="code-line">    urls: urlResponse.urls ?? [],</span>
+<span class="code-line">    stats: { ...defaultStats, ...(urlResponse.stats ?? {}) },</span>
+<span class="code-line">    events: eventResponse.events ?? [],</span>
+<span class="code-line">  };</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Create one function that loads everything the dashboard needs.</p>
+            <p class="tl">Ask for health, watched URLs, and recent events in parallel.</p>
+            <p class="tl">Call the public health endpoint.</p>
+            <p class="tl">Call the protected URL list endpoint.</p>
+            <p class="tl">Call the protected recent-events endpoint.</p>
+            <p class="tl">Wait until all three replies arrive.</p>
+            <p class="tl">Return one clean dashboard-shaped object.</p>
+            <p class="tl">Use empty arrays and default stats so the UI has safe fallback values.</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">AI</div>
+        <div class="callout-content">
+          <strong class="callout-title">Steering insight</strong>
+          <p>When asking an AI agent to add a dashboard widget, say whether it needs new backend data or can reuse this existing <span class="term" data-definition="A data shape is the exact fields an object contains. AI agents make fewer mistakes when you name the shape they should extend.">data shape</span>.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Try the mental model</h2>
+      <div class="quiz-container" id="quiz-module1">
+        <div class="quiz-question-block" data-correct="option-b" data-explanation-right="Exactly. A new dashboard metric usually needs the backend response to include the value first." data-explanation-wrong="Not quite. If the frontend has nothing to display, styling alone will not invent trustworthy data.">
+          <h3 class="quiz-question">You want a new card: 'failed scrapes today'. What should you ask an AI coding agent to check first?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only the CSS for the metric cards.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Whether the Worker or Orchestrator returns that stat.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The Google Fonts import.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module1')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module1')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="module" id="module-2">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">02</span>
+      <h1 class="module-title">Meet the Cast of Characters</h1>
+      <p class="module-subtitle">A codebase is easier to steer when you know who owns each job. Think of this module as the project directory becoming a studio call sheet.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">The files are not random</h2>
+      <div class="file-tree animate-in">
+        <div class="ft-folder open"><span class="ft-name">frontend/src/</span><span class="ft-desc">The dashboard the user sees</span>
+          <div class="ft-children">
+            <div class="ft-file"><span class="ft-name">App.tsx</span><span class="ft-desc">Screens, buttons, state, and event detail display</span></div>
+            <div class="ft-file"><span class="ft-name">api.ts</span><span class="ft-desc">HTTP client that talks to the Worker</span></div>
+          </div>
+        </div>
+        <div class="ft-folder open"><span class="ft-name">src/</span><span class="ft-desc">The Cloudflare Worker backend</span>
+          <div class="ft-children">
+            <div class="ft-file"><span class="ft-name">index.ts</span><span class="ft-desc">Routes, validation, auth middleware, scheduled runs</span></div>
+            <div class="ft-file"><span class="ft-name">orchestrator.ts</span><span class="ft-desc">Durable Object state, scraping, diffing, summaries</span></div>
+            <div class="ft-file"><span class="ft-name">ssrf-filter.ts</span><span class="ft-desc">Rejects dangerous URLs before scraping</span></div>
+          </div>
+        </div>
+        <div class="ft-file"><span class="ft-name">wrangler.jsonc</span><span class="ft-desc">Cloudflare deployment bindings and cron schedule</span></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">A group chat between components</h2>
+      <p>The <span class="term" data-definition="A component is a focused part of a system. It can be a UI screen, a server route, or a storage service.">components</span> talk like a careful production team: the dashboard asks, the Worker checks, the Orchestrator remembers, and external services do specialized work.</p>
+      <div class="chat-window" id="chat-module2">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="dash" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-1)">D</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-1)">Dashboard</span><p>User clicked Run now. I have the token and base URL.</p></div></div>
+          <div class="chat-message" data-msg="1" data-sender="worker" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-2)">W</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-2)">Worker</span><p>I will verify the token, validate the request, then ask the global Orchestrator.</p></div></div>
+          <div class="chat-message" data-msg="2" data-sender="orch" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-3)">O</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-3)">Orchestrator</span><p>I know every watched URL and the latest hashes. I will run the scrape round.</p></div></div>
+          <div class="chat-message" data-msg="3" data-sender="r2" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-4)">R2</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-4)">R2</span><p>Store the new markdown snapshot here so the diff has evidence.</p></div></div>
+          <div class="chat-message" data-msg="4" data-sender="ai" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-5)">AI</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-5)">AI Gateway</span><p>If tokens are configured, I will summarize the diff for the product team.</p></div></div>
+        </div>
+        <div class="chat-typing" id="chat-module2-typing" style="display:none"><div class="chat-avatar" id="chat-module2-typing-avatar">?</div><div class="chat-typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div></div>
+        <div class="chat-controls"><button class="btn chat-next-btn">Next Message</button><button class="btn chat-all-btn">Play All</button><button class="btn chat-reset-btn">Replay</button><span class="chat-progress"></span></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The Worker is the receptionist</h2>
+      <p>A <span class="term" data-definition="A route is a URL pattern a backend listens for, like /api/urls. Each route decides what code runs for that request.">route</span> receives the request, checks the body, rejects unsafe URLs, then delegates to the Orchestrator.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line">app.<span class="code-function">post</span>(<span class="code-string">"/api/urls"</span>, <span class="code-keyword">async</span> (c) =&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> body = <span class="code-keyword">await</span> c.req.<span class="code-function">json</span>().<span class="code-function">catch</span>(() =&gt; <span class="code-keyword">null</span>);</span>
+<span class="code-line">  <span class="code-keyword">const</span> parsed = AddUrlSchema.<span class="code-function">safeParse</span>(body);</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (!parsed.success) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"invalid_body"</span>, issues: parsed.error.<span class="code-function">flatten</span>().fieldErrors }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">const</span> urlCheck = <span class="code-function">isAllowedUrl</span>(parsed.data.url);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!urlCheck.ok) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"URL not allowed"</span>, reason: urlCheck.reason }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Listen for requests that add a monitored URL.</p>
+            <p class="tl">Try to read JSON. If it is broken, treat it as empty.</p>
+            <p class="tl">Use a schema as the official checklist for valid input.</p>
+            <p class="tl">If the request does not match, reply with a 400 error.</p>
+            <p class="tl">Run the project-specific safe URL filter.</p>
+            <p class="tl">Reject dangerous targets before any browser automation happens.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Practice steering the right actor</h2>
+      <div class="quiz-container" id="quiz-module2">
+        <div class="quiz-question-block" data-correct="option-c" data-explanation-right="Exactly. URL safety belongs on the backend because the scrape happens there and frontend checks can be bypassed." data-explanation-wrong="Not quite. The visible form can help users, but the real enforcement must sit before backend scraping.">
+          <h3 class="quiz-question">You want to block private IP addresses from being monitored. Where should the hard enforcement live?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only in the dashboard placeholder text.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only in the CSS for the URL form.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>In the Worker path before it delegates to scraping.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module2')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module2')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="module" id="module-3">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">03</span>
+      <h1 class="module-title">The Orchestrator Has Memory</h1>
+      <p class="module-subtitle">The Durable Object is the notebook keeper: it remembers URLs, latest fingerprints, event history, and counters.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Why a Durable Object exists</h2>
+      <p>A normal serverless request is like a sticky note that disappears after use. A <span class="term" data-definition="A Durable Object is a Cloudflare primitive that gives one named object private state and storage. It is useful when many requests need one consistent source of truth.">Durable Object</span> gives this app one named place to keep monitoring state.</p>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)"><div class="pattern-icon" style="background: var(--color-actor-1)">URL</div><h4 class="pattern-title">watched_urls</h4><p class="pattern-desc">One row per page the project monitors.</p></div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-2)"><div class="pattern-icon" style="background: var(--color-actor-2)">EV</div><h4 class="pattern-title">change_events</h4><p class="pattern-desc">One row each time a snapshot differs from the previous one.</p></div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)"><div class="pattern-icon" style="background: var(--color-actor-4)">ST</div><h4 class="pattern-title">stats</h4><p class="pattern-desc">Small counters for scrapes, changes, and LLM calls.</p></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Tables are the app's memory shelves</h2>
+      <p>The Orchestrator creates its own <span class="term" data-definition="SQLite is a small relational database. In Durable Objects it can be used to store structured rows close to the code that owns them.">SQLite</span> tables when it starts.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">class</span> OrchestratorAgent <span class="code-keyword">extends</span> Agent&lt;Env&gt; {</span>
+<span class="code-line">  <span class="code-keyword">async</span> <span class="code-function">onStart</span>() {</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql<span class="code-string">`</span></span>
+<span class="code-line"><span class="code-string">      CREATE TABLE IF NOT EXISTS watched_urls (</span></span>
+<span class="code-line"><span class="code-string">        id TEXT PRIMARY KEY,</span></span>
+<span class="code-line"><span class="code-string">        url TEXT NOT NULL UNIQUE,</span></span>
+<span class="code-line"><span class="code-string">        label TEXT,</span></span>
+<span class="code-line"><span class="code-string">        created_at INTEGER NOT NULL,</span></span>
+<span class="code-line"><span class="code-string">        last_scraped_at INTEGER,</span></span>
+<span class="code-line"><span class="code-string">        last_hash TEXT,</span></span>
+<span class="code-line"><span class="code-string">        last_changed_at INTEGER,</span></span>
+<span class="code-line"><span class="code-string">        status TEXT DEFAULT 'active'</span></span>
+<span class="code-line"><span class="code-string">      )</span></span>
+<span class="code-line"><span class="code-string">    `</span>;</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Define the long-lived Orchestrator actor.</p>
+            <p class="tl">When it starts, make sure the storage exists.</p>
+            <p class="tl">Create a watched URLs table if this is the first run.</p>
+            <p class="tl">Give each URL a unique ID and prevent duplicates.</p>
+            <p class="tl">Keep labels, timestamps, the latest fingerprint, and a status flag.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Change detection is fingerprinting</h2>
+      <p>The app does not compare every page visually. It turns markdown into a <span class="term" data-definition="A hash is a short fingerprint made from data. If the content changes, the fingerprint changes too.">hash</span>, compares it to the previous hash, then stores evidence if the fingerprint changed.</p>
+      <div class="flow-steps animate-in">
+        <div class="flow-step"><div class="flow-step-num">1</div><p>Fetch page markdown</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">2</div><p>Hash the markdown</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">3</div><p>Compare with last_hash</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">4</div><p>Create event only when changed</p></div>
+      </div>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> markdown = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">fetchMarkdown</span>(watched.url);</span>
+<span class="code-line"><span class="code-keyword">const</span> now = Date.<span class="code-function">now</span>();</span>
+<span class="code-line"><span class="code-keyword">const</span> hash = <span class="code-keyword">await</span> <span class="code-function">sha256</span>(markdown);</span>
+<span class="code-line"><span class="code-keyword">const</span> key = <span class="code-string">`snapshots/${watched.id}/${now}-${hash.slice(0, 12)}.md`</span>;</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">await</span> <span class="code-keyword">this</span>.env.SNAPSHOTS.<span class="code-function">put</span>(key, markdown, {</span>
+<span class="code-line">  httpMetadata: { contentType: <span class="code-string">"text/markdown; charset=utf-8"</span> },</span>
+<span class="code-line">  customMetadata: { url: watched.url, hash }</span>
+<span class="code-line">});</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Ask Browser Run for the page as markdown.</p>
+            <p class="tl">Capture the current time for the evidence key.</p>
+            <p class="tl">Create a fingerprint for this exact content.</p>
+            <p class="tl">Build a stable R2 path using URL ID, timestamp, and hash prefix.</p>
+            <p class="tl">Save the markdown snapshot in R2.</p>
+            <p class="tl">Attach metadata so the object explains what it represents.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Check your debugging instinct</h2>
+      <div class="quiz-container" id="quiz-module3">
+        <div class="quiz-question-block" data-correct="option-a" data-explanation-right="Exactly. If summaries are missing but snapshots exist, the scrape and storage path worked; the LLM summary path is the suspect." data-explanation-wrong="Not quite. Separate snapshot creation from summary creation so you do not debug the wrong layer.">
+          <h3 class="quiz-question">Events are created and R2 keys appear, but summaries say 'LLM summary unavailable'. Where should you look first?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>OpenRouter and Cloudflare AI Gateway tokens.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The React card layout.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The CORS allowed origins list.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module3')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module3')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="module" id="module-4">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">04</span>
+      <h1 class="module-title">The Outside World Does the Heavy Lifting</h1>
+      <p class="module-subtitle">The Worker stays small by outsourcing rendering, storage, and summarization to specialized services.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">This app is a switchboard</h2>
+      <p>The backend is like an old telephone switchboard: it does not personally become a browser, a database, and an AI model. It connects the right wire to the right service.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/snapshot-diff-lab.png" alt="Illustration of snapshots being fingerprinted, diffed, and summarized" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">The important engineering move is knowing which work belongs in your code and which belongs to a managed <span class="term" data-definition="A managed service is infrastructure someone else operates for you, like R2 storage or an AI API. You call it instead of maintaining it yourself.">service</span>.</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Browser Run turns dynamic pages into markdown</h2>
+      <p>Some competitor pages are rendered by JavaScript. Browser Run acts like a remote browser that loads the page and returns readable markdown.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> endpoint = <span class="code-string">`${this.env.BROWSER_RUN_BASE}/${this.env.CF_ACCOUNT_ID}/browser-rendering/markdown`</span>;</span>
+<span class="code-line"><span class="code-keyword">const</span> response = <span class="code-keyword">await</span> <span class="code-function">fetch</span>(endpoint, {</span>
+<span class="code-line">  method: <span class="code-string">"POST"</span>,</span>
+<span class="code-line">  headers: {</span>
+<span class="code-line">    <span class="code-string">"Authorization"</span>: <span class="code-string">`Bearer ${this.env.BROWSER_RUN_TOKEN}`</span>,</span>
+<span class="code-line">    <span class="code-string">"Content-Type"</span>: <span class="code-string">"application/json"</span></span>
+<span class="code-line">  },</span>
+<span class="code-line">  body: JSON.<span class="code-function">stringify</span>({ url })</span>
+<span class="code-line">});</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Build the Cloudflare Browser Rendering endpoint for markdown output.</p>
+            <p class="tl">Send a POST request because this starts work on a target URL.</p>
+            <p class="tl">Include the Browser Run token as proof this app is allowed to use it.</p>
+            <p class="tl">Tell the API the request body is JSON.</p>
+            <p class="tl">Send the competitor URL as the job input.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Summaries go through AI Gateway</h2>
+      <p>The summarizer path uses a <span class="term" data-definition="A gateway is a controlled doorway in front of another service. It can add observability, authentication, caching, and policy.">gateway</span> before OpenRouter. That makes the AI call more observable than calling the model provider directly.</p>
+      <div class="badge-list animate-in">
+        <div class="badge-item"><code class="badge-code">BROWSER_RUN_TOKEN</code><span class="badge-desc">Allows page rendering requests.</span></div>
+        <div class="badge-item"><code class="badge-code">OPENROUTER_TOKEN</code><span class="badge-desc">Allows model inference through OpenRouter.</span></div>
+        <div class="badge-item"><code class="badge-code">CF_AIG_TOKEN</code><span class="badge-desc">Authorizes calls through Cloudflare AI Gateway.</span></div>
+        <div class="badge-item"><code class="badge-code">SNAPSHOTS</code><span class="badge-desc">R2 binding where evidence markdown is stored.</span></div>
+      </div>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> endpoint = <span class="code-string">`https://gateway.ai.cloudflare.com/v1/${this.env.CF_ACCOUNT_ID}/${this.env.AI_GATEWAY_SLUG}/openrouter/v1/chat/completions`</span>;</span>
+<span class="code-line"><span class="code-keyword">const</span> prompt = [</span>
+<span class="code-line">  <span class="code-string">"Summarize this competitor website change for a product team."</span>,</span>
+<span class="code-line">  <span class="code-string">"Return Spanish, max 3 concise bullets, no markdown table."</span>,</span>
+<span class="code-line">  <span class="code-string">`URL: ${watched.url}`</span>,</span>
+<span class="code-line">  <span class="code-string">`Initial snapshot: ${isInitial ? "yes" : "no"}`</span>,</span>
+<span class="code-line">  <span class="code-string">"Diff:"</span>,</span>
+<span class="code-line">  diff.<span class="code-function">slice</span>(<span class="code-number">0</span>, <span class="code-number">12000</span>)</span>
+<span class="code-line">].<span class="code-function">join</span>(<span class="code-string">"\n"</span>);</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Send model traffic through Cloudflare's AI Gateway path.</p>
+            <p class="tl">Build a prompt as a neat list of instructions and evidence.</p>
+            <p class="tl">Tell the AI the job: summarize for a product team.</p>
+            <p class="tl">Constrain language and length so output fits the dashboard.</p>
+            <p class="tl">Include URL, whether it is the first snapshot, and the diff.</p>
+            <p class="tl">Trim the diff to avoid sending too much text.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Make the tradeoff call</h2>
+      <div class="quiz-container" id="quiz-module4">
+        <div class="quiz-question-block" data-correct="option-b" data-explanation-right="Exactly. Browser rendering is the right external service when the source page needs JavaScript to reveal the useful content." data-explanation-wrong="Not quite. If static HTML is empty but the browser shows content, the rendering step is the key dependency.">
+          <h3 class="quiz-question">A competitor page looks full in Chrome, but raw fetch returns almost nothing. What should you preserve in this architecture?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Remove Browser Run and use plain fetch only.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Keep Browser Run because it renders JavaScript pages.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Move all UI code into the Worker.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module4')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module4')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="module" id="module-5">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">05</span>
+      <h1 class="module-title">Guardrails Keep the Demo Honest</h1>
+      <p class="module-subtitle">Monitoring competitors means touching the public internet, so the code needs boundaries before it reaches for a browser or a token.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Auth is a badge check</h2>
+      <p>The protected API routes require an <span class="term" data-definition="An auth token is a secret value sent with a request to prove the caller is allowed to use protected endpoints.">auth token</span>. The dashboard stores it in the browser, then sends it as the X-Auth-Token header.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">async</span> <span class="code-keyword">function</span> <span class="code-function">requireAuth</span>(c: Context&lt;{ Bindings: Env }&gt;, next: Next) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> expected = c.env.DEMO_TOKEN;</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (!expected) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"DEMO_TOKEN secret is not configured"</span> }, <span class="code-number">500</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">const</span> token = c.req.<span class="code-function">header</span>(<span class="code-string">"X-Auth-Token"</span>) ?? <span class="code-string">""</span>;</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!<span class="code-function">constantTimeEqual</span>(token, expected)) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"unauthorized"</span> }, token ? <span class="code-number">403</span> : <span class="code-number">401</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">await</span> <span class="code-function">next</span>();</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Every protected route passes through this guard.</p>
+            <p class="tl">Read the expected secret from Worker environment variables.</p>
+            <p class="tl">Fail loudly if the backend was deployed without the secret.</p>
+            <p class="tl">Read the token sent by the dashboard.</p>
+            <p class="tl">Reject missing or wrong tokens with the right HTTP status.</p>
+            <p class="tl">Only continue to the real API handler after the badge check passes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">SSRF filtering is a locked front gate</h2>
+      <p><span class="term" data-definition="SSRF means Server-Side Request Forgery. It is when an attacker tricks your server into calling internal or dangerous addresses.">SSRF</span> matters here because the Worker asks a browser service to visit URLs. The filter rejects private targets before they become scrape jobs.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">if</span> (parsed.protocol !== <span class="code-string">"https:"</span>) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"https_required"</span> };</span>
+<span class="code-line">}</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">const</span> host = parsed.hostname.<span class="code-function">toLowerCase</span>();</span>
+<span class="code-line"><span class="code-keyword">if</span> (BLOCKED_HOSTS.<span class="code-function">has</span>(host)) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"blocked_host"</span> };</span>
+<span class="code-line">}</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">if</span> (host.<span class="code-function">endsWith</span>(<span class="code-string">".local"</span>) || host.<span class="code-function">endsWith</span>(<span class="code-string">".internal"</span>)) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"private_suffix"</span> };</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Accept HTTPS pages only.</p>
+            <p class="tl">If the URL is not HTTPS, reject it with a clear reason.</p>
+            <p class="tl">Normalize the host so checks are consistent.</p>
+            <p class="tl">Block known sensitive hostnames.</p>
+            <p class="tl">Reject internal naming patterns that should never be scraped.</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-warning animate-in">
+        <div class="callout-icon">!</div>
+        <div class="callout-content">
+          <strong class="callout-title">AI steering phrase</strong>
+          <p>Do not say "add validation" vaguely. Say "enforce SSRF protections server-side before any Browser Run request is made."</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Evidence is separate from summaries</h2>
+      <p>The dashboard can show R2 keys and diffs even if the model summary fails. That separation keeps the demo explainable instead of making AI output the only source of truth.</p>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-1)">SEC</div><h4 class="pattern-title">Token gate</h4><p class="pattern-desc">Protected routes require X-Auth-Token.</p></div>
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-2)">URL</div><h4 class="pattern-title">Target gate</h4><p class="pattern-desc">URLs must be safe before scraping.</p></div>
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-4)">R2</div><h4 class="pattern-title">Evidence trail</h4><p class="pattern-desc">Snapshots are stored separately from AI summaries.</p></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Apply the guardrail rule</h2>
+      <div class="quiz-container" id="quiz-module5">
+        <div class="quiz-question-block" data-correct="option-c" data-explanation-right="Exactly. A backend guard protects the dangerous action even when someone bypasses the frontend." data-explanation-wrong="Not quite. User interface hints are useful, but security checks must protect the backend action itself.">
+          <h3 class="quiz-question">A teammate adds a frontend warning for localhost URLs. What is still required before shipping?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A prettier warning message.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A larger input field.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A backend SSRF guard before scraping.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="module" id="module-6">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">06</span>
+      <h1 class="module-title">Debugging Without Guessing</h1>
+      <p class="module-subtitle">When this app breaks, symptoms usually tell you which layer to inspect first.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Think like a circuit tester</h2>
+      <p>Do not jiggle every wire. Start at the user symptom, then trace the path through dashboard, Worker, Orchestrator, external services, and stored evidence.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/dashboard-control-room.png" alt="Illustration of a monitoring dashboard control room with a protected request path" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">A useful debugging prompt for AI: "Here is the symptom. Trace the request path and list the first three likely failure points by layer."</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The code marks failed URLs</h2>
+      <p>The Orchestrator catches scraping errors, logs a structured message, marks the URL as errored, and reports the error back to the caller.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line">} <span class="code-keyword">catch</span> (error) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> message = error <span class="code-keyword">instanceof</span> Error ? error.message : <span class="code-string">"unknown_error"</span>;</span>
+<span class="code-line">  console.<span class="code-function">error</span>(JSON.<span class="code-function">stringify</span>({ level: <span class="code-string">"error"</span>, message: <span class="code-string">"scrape_failed"</span>, url: watched.url, error: message }));</span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql<span class="code-string">`UPDATE watched_urls SET status = 'error', last_scraped_at = ${Date.now()} WHERE id = ${watched.id}`</span>;</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (<span class="code-keyword">this</span>.env.POSTHOG_API_KEY) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> ph = <span class="code-function">createPostHogClient</span>(</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_API_KEY,</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_HOST ?? <span class="code-string">"https://us.i.posthog.com"</span></span>
+<span class="code-line">    );</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">If any scrape step fails, move into the error-handling path.</p>
+            <p class="tl">Turn the thrown value into a human-readable message.</p>
+            <p class="tl">Write a structured log that names the URL and error.</p>
+            <p class="tl">Update the watched URL status so the dashboard can show failure state.</p>
+            <p class="tl">If PostHog is configured, prepare to send telemetry.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Symptoms point to layers</h2>
+      <div class="dnd-container">
+        <div class="dnd-chips">
+          <div class="dnd-chip" draggable="true" data-answer="auth">Auth token</div>
+          <div class="dnd-chip" draggable="true" data-answer="cors">CORS origin</div>
+          <div class="dnd-chip" draggable="true" data-answer="browser">Browser Run</div>
+          <div class="dnd-chip" draggable="true" data-answer="r2">R2 snapshot</div>
+        </div>
+        <div class="dnd-zones">
+          <div class="dnd-zone" data-correct="cors"><p class="dnd-zone-label">Dashboard cannot call the Worker from a new domain.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="auth"><p class="dnd-zone-label">Protected endpoints return 401 or 403.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="browser"><p class="dnd-zone-label">Manual run fails before any snapshot key appears.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="r2"><p class="dnd-zone-label">Event exists, but diff endpoint cannot read snapshot content.</p><div class="dnd-zone-target">Drop here</div></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkDnD()">Check Matches</button>
+        <button class="quiz-reset-btn" onclick="resetDnD()">Reset</button>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The final architecture map</h2>
+      <div class="arch-diagram animate-in">
+        <div class="arch-zone arch-zone-browser">
+          <h4 class="arch-zone-label">Browser</h4>
+          <div class="arch-component" data-desc="The React app stores the backend URL and demo token, then renders URLs, events, stats, and diffs." onclick="showArchDesc(this)"><div class="arch-icon">UI</div><span>React dashboard</span></div>
+        </div>
+        <div class="arch-zone arch-zone-backend">
+          <h4 class="arch-zone-label">Cloudflare edge</h4>
+          <div class="arch-component" data-desc="The Hono Worker owns routes, CORS, auth, request validation, and scheduled cron execution." onclick="showArchDesc(this)"><div class="arch-icon">W</div><span>Worker routes</span></div>
+          <div class="arch-component" data-desc="The Orchestrator Durable Object owns SQLite state, scrape rounds, diff creation, and summaries." onclick="showArchDesc(this)"><div class="arch-icon">O</div><span>Orchestrator</span></div>
+        </div>
+        <div class="arch-zone arch-zone-external">
+          <h4 class="arch-zone-label">Services</h4>
+          <div class="arch-component" data-desc="Browser Run renders public pages into markdown so dynamic sites can be monitored." onclick="showArchDesc(this)"><div class="arch-icon">BR</div><span>Browser Run</span></div>
+          <div class="arch-component" data-desc="R2 stores the actual markdown snapshots used as evidence." onclick="showArchDesc(this)"><div class="arch-icon">R2</div><span>Snapshots</span></div>
+          <div class="arch-component" data-desc="AI Gateway and OpenRouter summarize diffs for quick product review." onclick="showArchDesc(this)"><div class="arch-icon">AI</div><span>Summaries</span></div>
+        </div>
+        <div class="arch-description" id="arch-desc">Click any component to learn what it owns.</div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Final scenario</h2>
+      <div class="quiz-container" id="quiz-module6">
+        <div class="quiz-question-block" data-correct="option-a" data-explanation-right="Exactly. Token failures happen before scraping, storage, or AI work, so start at auth and request headers." data-explanation-wrong="Not quite. A 401 or 403 on protected endpoints means the request failed before the Orchestrator did real monitoring work.">
+          <h3 class="quiz-question">The dashboard health says ok, but URLs and events fail with 403. What is the first layer to inspect?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The X-Auth-Token value and DEMO_TOKEN secret.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The hash comparison logic.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The AI prompt wording.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module6')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module6')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
+  </main>
+
+</body>
+</html>

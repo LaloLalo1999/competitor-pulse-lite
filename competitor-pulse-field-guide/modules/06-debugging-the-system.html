@@ -1,0 +1,107 @@
+<section class="module" id="module-6">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">06</span>
+      <h1 class="module-title">Debugging Without Guessing</h1>
+      <p class="module-subtitle">When this app breaks, symptoms usually tell you which layer to inspect first.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Think like a circuit tester</h2>
+      <p>Do not jiggle every wire. Start at the user symptom, then trace the path through dashboard, Worker, Orchestrator, external services, and stored evidence.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/dashboard-control-room.png" alt="Illustration of a monitoring dashboard control room with a protected request path" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">A useful debugging prompt for AI: "Here is the symptom. Trace the request path and list the first three likely failure points by layer."</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The code marks failed URLs</h2>
+      <p>The Orchestrator catches scraping errors, logs a structured message, marks the URL as errored, and reports the error back to the caller.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line">} <span class="code-keyword">catch</span> (error) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> message = error <span class="code-keyword">instanceof</span> Error ? error.message : <span class="code-string">"unknown_error"</span>;</span>
+<span class="code-line">  console.<span class="code-function">error</span>(JSON.<span class="code-function">stringify</span>({ level: <span class="code-string">"error"</span>, message: <span class="code-string">"scrape_failed"</span>, url: watched.url, error: message }));</span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql<span class="code-string">`UPDATE watched_urls SET status = 'error', last_scraped_at = ${Date.now()} WHERE id = ${watched.id}`</span>;</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (<span class="code-keyword">this</span>.env.POSTHOG_API_KEY) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> ph = <span class="code-function">createPostHogClient</span>(</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_API_KEY,</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_HOST ?? <span class="code-string">"https://us.i.posthog.com"</span></span>
+<span class="code-line">    );</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">If any scrape step fails, move into the error-handling path.</p>
+            <p class="tl">Turn the thrown value into a human-readable message.</p>
+            <p class="tl">Write a structured log that names the URL and error.</p>
+            <p class="tl">Update the watched URL status so the dashboard can show failure state.</p>
+            <p class="tl">If PostHog is configured, prepare to send telemetry.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Symptoms point to layers</h2>
+      <div class="dnd-container">
+        <div class="dnd-chips">
+          <div class="dnd-chip" draggable="true" data-answer="auth">Auth token</div>
+          <div class="dnd-chip" draggable="true" data-answer="cors">CORS origin</div>
+          <div class="dnd-chip" draggable="true" data-answer="browser">Browser Run</div>
+          <div class="dnd-chip" draggable="true" data-answer="r2">R2 snapshot</div>
+        </div>
+        <div class="dnd-zones">
+          <div class="dnd-zone" data-correct="cors"><p class="dnd-zone-label">Dashboard cannot call the Worker from a new domain.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="auth"><p class="dnd-zone-label">Protected endpoints return 401 or 403.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="browser"><p class="dnd-zone-label">Manual run fails before any snapshot key appears.</p><div class="dnd-zone-target">Drop here</div></div>
+          <div class="dnd-zone" data-correct="r2"><p class="dnd-zone-label">Event exists, but diff endpoint cannot read snapshot content.</p><div class="dnd-zone-target">Drop here</div></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkDnD()">Check Matches</button>
+        <button class="quiz-reset-btn" onclick="resetDnD()">Reset</button>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The final architecture map</h2>
+      <div class="arch-diagram animate-in">
+        <div class="arch-zone arch-zone-browser">
+          <h4 class="arch-zone-label">Browser</h4>
+          <div class="arch-component" data-desc="The React app stores the backend URL and demo token, then renders URLs, events, stats, and diffs." onclick="showArchDesc(this)"><div class="arch-icon">UI</div><span>React dashboard</span></div>
+        </div>
+        <div class="arch-zone arch-zone-backend">
+          <h4 class="arch-zone-label">Cloudflare edge</h4>
+          <div class="arch-component" data-desc="The Hono Worker owns routes, CORS, auth, request validation, and scheduled cron execution." onclick="showArchDesc(this)"><div class="arch-icon">W</div><span>Worker routes</span></div>
+          <div class="arch-component" data-desc="The Orchestrator Durable Object owns SQLite state, scrape rounds, diff creation, and summaries." onclick="showArchDesc(this)"><div class="arch-icon">O</div><span>Orchestrator</span></div>
+        </div>
+        <div class="arch-zone arch-zone-external">
+          <h4 class="arch-zone-label">Services</h4>
+          <div class="arch-component" data-desc="Browser Run renders public pages into markdown so dynamic sites can be monitored." onclick="showArchDesc(this)"><div class="arch-icon">BR</div><span>Browser Run</span></div>
+          <div class="arch-component" data-desc="R2 stores the actual markdown snapshots used as evidence." onclick="showArchDesc(this)"><div class="arch-icon">R2</div><span>Snapshots</span></div>
+          <div class="arch-component" data-desc="AI Gateway and OpenRouter summarize diffs for quick product review." onclick="showArchDesc(this)"><div class="arch-icon">AI</div><span>Summaries</span></div>
+        </div>
+        <div class="arch-description" id="arch-desc">Click any component to learn what it owns.</div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Final scenario</h2>
+      <div class="quiz-container" id="quiz-module6">
+        <div class="quiz-question-block" data-correct="option-a" data-explanation-right="Exactly. Token failures happen before scraping, storage, or AI work, so start at auth and request headers." data-explanation-wrong="Not quite. A 401 or 403 on protected endpoints means the request failed before the Orchestrator did real monitoring work.">
+          <h3 class="quiz-question">The dashboard health says ok, but URLs and events fail with 403. What is the first layer to inspect?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The X-Auth-Token value and DEMO_TOKEN secret.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The hash comparison logic.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The AI prompt wording.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module6')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module6')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>

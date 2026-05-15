@@ -8,6 +8,8 @@ export type Env = Cloudflare.Env & {
   OPENROUTER_TOKEN?: string;
   CF_AIG_TOKEN?: string;
   DEMO_TOKEN?: string;
+  POSTHOG_API_KEY?: string;
+  POSTHOG_HOST?: string;
 };
 
 export type WatchedUrl = {

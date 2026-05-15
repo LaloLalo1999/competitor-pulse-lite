@@ -1,0 +1,95 @@
+<section class="module" id="module-2">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">02</span>
+      <h1 class="module-title">Meet the Cast of Characters</h1>
+      <p class="module-subtitle">A codebase is easier to steer when you know who owns each job. Think of this module as the project directory becoming a studio call sheet.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">The files are not random</h2>
+      <div class="file-tree animate-in">
+        <div class="ft-folder open"><span class="ft-name">frontend/src/</span><span class="ft-desc">The dashboard the user sees</span>
+          <div class="ft-children">
+            <div class="ft-file"><span class="ft-name">App.tsx</span><span class="ft-desc">Screens, buttons, state, and event detail display</span></div>
+            <div class="ft-file"><span class="ft-name">api.ts</span><span class="ft-desc">HTTP client that talks to the Worker</span></div>
+          </div>
+        </div>
+        <div class="ft-folder open"><span class="ft-name">src/</span><span class="ft-desc">The Cloudflare Worker backend</span>
+          <div class="ft-children">
+            <div class="ft-file"><span class="ft-name">index.ts</span><span class="ft-desc">Routes, validation, auth middleware, scheduled runs</span></div>
+            <div class="ft-file"><span class="ft-name">orchestrator.ts</span><span class="ft-desc">Durable Object state, scraping, diffing, summaries</span></div>
+            <div class="ft-file"><span class="ft-name">ssrf-filter.ts</span><span class="ft-desc">Rejects dangerous URLs before scraping</span></div>
+          </div>
+        </div>
+        <div class="ft-file"><span class="ft-name">wrangler.jsonc</span><span class="ft-desc">Cloudflare deployment bindings and cron schedule</span></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">A group chat between components</h2>
+      <p>The <span class="term" data-definition="A component is a focused part of a system. It can be a UI screen, a server route, or a storage service.">components</span> talk like a careful production team: the dashboard asks, the Worker checks, the Orchestrator remembers, and external services do specialized work.</p>
+      <div class="chat-window" id="chat-module2">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="dash" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-1)">D</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-1)">Dashboard</span><p>User clicked Run now. I have the token and base URL.</p></div></div>
+          <div class="chat-message" data-msg="1" data-sender="worker" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-2)">W</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-2)">Worker</span><p>I will verify the token, validate the request, then ask the global Orchestrator.</p></div></div>
+          <div class="chat-message" data-msg="2" data-sender="orch" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-3)">O</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-3)">Orchestrator</span><p>I know every watched URL and the latest hashes. I will run the scrape round.</p></div></div>
+          <div class="chat-message" data-msg="3" data-sender="r2" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-4)">R2</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-4)">R2</span><p>Store the new markdown snapshot here so the diff has evidence.</p></div></div>
+          <div class="chat-message" data-msg="4" data-sender="ai" style="display:none"><div class="chat-avatar" style="background: var(--color-actor-5)">AI</div><div class="chat-bubble"><span class="chat-sender" style="color: var(--color-actor-5)">AI Gateway</span><p>If tokens are configured, I will summarize the diff for the product team.</p></div></div>
+        </div>
+        <div class="chat-typing" id="chat-module2-typing" style="display:none"><div class="chat-avatar" id="chat-module2-typing-avatar">?</div><div class="chat-typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div></div>
+        <div class="chat-controls"><button class="btn chat-next-btn">Next Message</button><button class="btn chat-all-btn">Play All</button><button class="btn chat-reset-btn">Replay</button><span class="chat-progress"></span></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The Worker is the receptionist</h2>
+      <p>A <span class="term" data-definition="A route is a URL pattern a backend listens for, like /api/urls. Each route decides what code runs for that request.">route</span> receives the request, checks the body, rejects unsafe URLs, then delegates to the Orchestrator.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line">app.<span class="code-function">post</span>(<span class="code-string">"/api/urls"</span>, <span class="code-keyword">async</span> (c) =&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> body = <span class="code-keyword">await</span> c.req.<span class="code-function">json</span>().<span class="code-function">catch</span>(() =&gt; <span class="code-keyword">null</span>);</span>
+<span class="code-line">  <span class="code-keyword">const</span> parsed = AddUrlSchema.<span class="code-function">safeParse</span>(body);</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (!parsed.success) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"invalid_body"</span>, issues: parsed.error.<span class="code-function">flatten</span>().fieldErrors }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">const</span> urlCheck = <span class="code-function">isAllowedUrl</span>(parsed.data.url);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!urlCheck.ok) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"URL not allowed"</span>, reason: urlCheck.reason }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Listen for requests that add a monitored URL.</p>
+            <p class="tl">Try to read JSON. If it is broken, treat it as empty.</p>
+            <p class="tl">Use a schema as the official checklist for valid input.</p>
+            <p class="tl">If the request does not match, reply with a 400 error.</p>
+            <p class="tl">Run the project-specific safe URL filter.</p>
+            <p class="tl">Reject dangerous targets before any browser automation happens.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Practice steering the right actor</h2>
+      <div class="quiz-container" id="quiz-module2">
+        <div class="quiz-question-block" data-correct="option-c" data-explanation-right="Exactly. URL safety belongs on the backend because the scrape happens there and frontend checks can be bypassed." data-explanation-wrong="Not quite. The visible form can help users, but the real enforcement must sit before backend scraping.">
+          <h3 class="quiz-question">You want to block private IP addresses from being monitored. Where should the hard enforcement live?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only in the dashboard placeholder text.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only in the CSS for the URL form.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>In the Worker path before it delegates to scraping.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module2')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module2')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>

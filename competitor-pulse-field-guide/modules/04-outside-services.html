@@ -1,0 +1,100 @@
+<section class="module" id="module-4">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">04</span>
+      <h1 class="module-title">The Outside World Does the Heavy Lifting</h1>
+      <p class="module-subtitle">The Worker stays small by outsourcing rendering, storage, and summarization to specialized services.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">This app is a switchboard</h2>
+      <p>The backend is like an old telephone switchboard: it does not personally become a browser, a database, and an AI model. It connects the right wire to the right service.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/snapshot-diff-lab.png" alt="Illustration of snapshots being fingerprinted, diffed, and summarized" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">The important engineering move is knowing which work belongs in your code and which belongs to a managed <span class="term" data-definition="A managed service is infrastructure someone else operates for you, like R2 storage or an AI API. You call it instead of maintaining it yourself.">service</span>.</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Browser Run turns dynamic pages into markdown</h2>
+      <p>Some competitor pages are rendered by JavaScript. Browser Run acts like a remote browser that loads the page and returns readable markdown.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> endpoint = <span class="code-string">`${this.env.BROWSER_RUN_BASE}/${this.env.CF_ACCOUNT_ID}/browser-rendering/markdown`</span>;</span>
+<span class="code-line"><span class="code-keyword">const</span> response = <span class="code-keyword">await</span> <span class="code-function">fetch</span>(endpoint, {</span>
+<span class="code-line">  method: <span class="code-string">"POST"</span>,</span>
+<span class="code-line">  headers: {</span>
+<span class="code-line">    <span class="code-string">"Authorization"</span>: <span class="code-string">`Bearer ${this.env.BROWSER_RUN_TOKEN}`</span>,</span>
+<span class="code-line">    <span class="code-string">"Content-Type"</span>: <span class="code-string">"application/json"</span></span>
+<span class="code-line">  },</span>
+<span class="code-line">  body: JSON.<span class="code-function">stringify</span>({ url })</span>
+<span class="code-line">});</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Build the Cloudflare Browser Rendering endpoint for markdown output.</p>
+            <p class="tl">Send a POST request because this starts work on a target URL.</p>
+            <p class="tl">Include the Browser Run token as proof this app is allowed to use it.</p>
+            <p class="tl">Tell the API the request body is JSON.</p>
+            <p class="tl">Send the competitor URL as the job input.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Summaries go through AI Gateway</h2>
+      <p>The summarizer path uses a <span class="term" data-definition="A gateway is a controlled doorway in front of another service. It can add observability, authentication, caching, and policy.">gateway</span> before OpenRouter. That makes the AI call more observable than calling the model provider directly.</p>
+      <div class="badge-list animate-in">
+        <div class="badge-item"><code class="badge-code">BROWSER_RUN_TOKEN</code><span class="badge-desc">Allows page rendering requests.</span></div>
+        <div class="badge-item"><code class="badge-code">OPENROUTER_TOKEN</code><span class="badge-desc">Allows model inference through OpenRouter.</span></div>
+        <div class="badge-item"><code class="badge-code">CF_AIG_TOKEN</code><span class="badge-desc">Authorizes calls through Cloudflare AI Gateway.</span></div>
+        <div class="badge-item"><code class="badge-code">SNAPSHOTS</code><span class="badge-desc">R2 binding where evidence markdown is stored.</span></div>
+      </div>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> endpoint = <span class="code-string">`https://gateway.ai.cloudflare.com/v1/${this.env.CF_ACCOUNT_ID}/${this.env.AI_GATEWAY_SLUG}/openrouter/v1/chat/completions`</span>;</span>
+<span class="code-line"><span class="code-keyword">const</span> prompt = [</span>
+<span class="code-line">  <span class="code-string">"Summarize this competitor website change for a product team."</span>,</span>
+<span class="code-line">  <span class="code-string">"Return Spanish, max 3 concise bullets, no markdown table."</span>,</span>
+<span class="code-line">  <span class="code-string">`URL: ${watched.url}`</span>,</span>
+<span class="code-line">  <span class="code-string">`Initial snapshot: ${isInitial ? "yes" : "no"}`</span>,</span>
+<span class="code-line">  <span class="code-string">"Diff:"</span>,</span>
+<span class="code-line">  diff.<span class="code-function">slice</span>(<span class="code-number">0</span>, <span class="code-number">12000</span>)</span>
+<span class="code-line">].<span class="code-function">join</span>(<span class="code-string">"\n"</span>);</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Send model traffic through Cloudflare's AI Gateway path.</p>
+            <p class="tl">Build a prompt as a neat list of instructions and evidence.</p>
+            <p class="tl">Tell the AI the job: summarize for a product team.</p>
+            <p class="tl">Constrain language and length so output fits the dashboard.</p>
+            <p class="tl">Include URL, whether it is the first snapshot, and the diff.</p>
+            <p class="tl">Trim the diff to avoid sending too much text.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Make the tradeoff call</h2>
+      <div class="quiz-container" id="quiz-module4">
+        <div class="quiz-question-block" data-correct="option-b" data-explanation-right="Exactly. Browser rendering is the right external service when the source page needs JavaScript to reveal the useful content." data-explanation-wrong="Not quite. If static HTML is empty but the browser shows content, the rendering step is the key dependency.">
+          <h3 class="quiz-question">A competitor page looks full in Chrome, but raw fetch returns almost nothing. What should you preserve in this architecture?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Remove Browser Run and use plain fetch only.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Keep Browser Run because it renders JavaScript pages.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Move all UI code into the Worker.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module4')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module4')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>

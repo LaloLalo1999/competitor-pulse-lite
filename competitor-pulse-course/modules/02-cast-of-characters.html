@@ -1,0 +1,404 @@
+<section class="module" id="module-2" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">02</span>
+      <h1 class="module-title">Cast of Characters</h1>
+      <p class="module-subtitle">Seven services, one production. Meet the rest of the crew.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ============================================================
+           SCREEN 1 — Transition + the crew metaphor
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">In Module 1 you met two actors. There are five more.</h2>
+
+        <p>You watched a URL travel from a click in the browser into a <span class="term" data-definition="A Durable Object is a Cloudflare primitive: a tiny stateful program with a guaranteed-unique name. Only one copy ever runs in the world at a time, so it can hold state without locks or a separate database.">Durable Object</span>. That trace touched only the Worker and the Orchestrator. The full production has <strong>seven characters</strong>, each cast for one specific job.</p>
+
+        <p>Think of it like a film crew on a single shoot. You only see the actor on screen — the React dashboard. Behind the camera there's a director, a clapper-loader, a stunt double for the risky scenes, an archive room, a translator, and an alarm clock. Each does <em>one</em> thing well. The magic is in the casting.</p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🎬</div>
+          <div class="callout-content">
+            <strong class="callout-title">Why this matters for vibe coders</strong>
+            <p>When an AI assistant suggests "let's add Redis for state" or "let's spin up a queue table," knowing the cast lets you push back: "We already have a Durable Object — does this really need another piece?" Reducing pieces is the most underrated lever in serverless cost and reliability.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 2 — The seven pattern cards (hero visual)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The full cast — seven roles, seven reasons</h2>
+
+        <p>Each card shows the actor's one-line job and the obvious thing it was picked <em>over</em>. The "picked over" column is where the design decisions live.</p>
+
+        <div class="pattern-cards stagger-children">
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">🖥️</div>
+            <h4 class="pattern-title">React Dashboard</h4>
+            <p class="pattern-desc"><strong>Job:</strong> show the dashboard, capture clicks.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> anything self-hosted — Cloudflare <span class="term" data-definition="Cloudflare Pages hosts static websites and single-page apps on the same edge network as Workers. Free tier, global CDN, and one-click deploys from git.">Pages</span> serves it from the edge for free.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">⚡</div>
+            <h4 class="pattern-title">Worker (Hono router)</h4>
+            <p class="pattern-desc"><strong>Job:</strong> route HTTP, validate input, check the origin allowlist.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> Express on a VPS — no server to patch, scales to zero, cold start in milliseconds.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-3)">
+            <div class="pattern-icon" style="background: var(--color-actor-3)">🎬</div>
+            <h4 class="pattern-title">Orchestrator (Durable Object)</h4>
+            <p class="pattern-desc"><strong>Job:</strong> single source of truth for watched URLs + scrape scheduler.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> Postgres + Redis + a cron daemon — three services collapsed into one class.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)">
+            <div class="pattern-icon" style="background: var(--color-actor-4)">📦</div>
+            <h4 class="pattern-title">R2 bucket</h4>
+            <p class="pattern-desc"><strong>Job:</strong> store every markdown snapshot, forever.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> <span class="term" data-definition="AWS S3 is Amazon's object storage service — the original cloud bucket. Charges per GB stored and per GB downloaded (egress). Egress is the part that bites.">S3</span> — Cloudflare <span class="term" data-definition="R2 is Cloudflare's S3-compatible object storage. The big trick: no egress fees. You pay to store bytes but never to read them back out.">R2</span> has zero egress fees, so reading a snapshot back to diff it is free.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-5)">
+            <div class="pattern-icon" style="background: var(--color-actor-5)">🎭</div>
+            <h4 class="pattern-title">Browser Run</h4>
+            <p class="pattern-desc"><strong>Job:</strong> render JavaScript-heavy pages into clean markdown.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> self-hosted <span class="term" data-definition="Playwright is a popular library for driving a real Chrome browser from code. Powerful but heavy — it expects a long-running server with enough RAM to keep Chrome alive.">Playwright</span> — Cloudflare runs the headless Chrome, you just hit a REST endpoint.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">🌐</div>
+            <h4 class="pattern-title">AI Gateway → OpenRouter</h4>
+            <p class="pattern-desc"><strong>Job:</strong> log, cache, and retry every <span class="term" data-definition="LLM stands for Large Language Model — the kind of AI behind ChatGPT, Claude, and Gemini. It takes text in and produces text out.">LLM</span> call.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> calling <span class="term" data-definition="OpenRouter is a service that gives you one API to call dozens of different LLM providers (OpenAI, Anthropic, Mistral, free open models). One key, one bill, lots of choices.">OpenRouter</span> directly — the gateway adds an audit trail you can scroll in the dashboard.</p>
+          </div>
+
+          <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)">
+            <div class="pattern-icon" style="background: var(--color-actor-4)">⏰</div>
+            <h4 class="pattern-title">Cron Triggers</h4>
+            <p class="pattern-desc"><strong>Job:</strong> wake the Worker every 30 minutes.</p>
+            <p class="pattern-desc"><strong>Picked over:</strong> a separate scheduler process — there is no process. Cloudflare's clock fires the function for you.</p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 3 — wrangler.jsonc: the casting sheet
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The casting sheet lives in one file</h2>
+
+        <p>Every actor above is summoned by a single config file: <code>wrangler.jsonc</code>. Reading it is like reading a movie's cast list — one line per role.</p>
+
+        <div class="translation-block animate-in">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+<pre><code><span class="code-line">{</span>
+<span class="code-line">  <span class="code-property">"$schema"</span>: <span class="code-string">"node_modules/wrangler/config-schema.json"</span>,</span>
+<span class="code-line">  <span class="code-property">"name"</span>: <span class="code-string">"competitor-pulse"</span>,</span>
+<span class="code-line">  <span class="code-property">"main"</span>: <span class="code-string">"src/index.ts"</span>,</span>
+<span class="code-line">  <span class="code-property">"compatibility_date"</span>: <span class="code-string">"2026-05-01"</span>,</span>
+<span class="code-line">  <span class="code-property">"compatibility_flags"</span>: [<span class="code-string">"nodejs_compat"</span>],</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"durable_objects"</span>: {</span>
+<span class="code-line">    <span class="code-property">"bindings"</span>: [</span>
+<span class="code-line">      { <span class="code-property">"name"</span>: <span class="code-string">"Orchestrator"</span>, <span class="code-property">"class_name"</span>: <span class="code-string">"OrchestratorAgent"</span> }</span>
+<span class="code-line">    ]</span>
+<span class="code-line">  },</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"migrations"</span>: [</span>
+<span class="code-line">    { <span class="code-property">"tag"</span>: <span class="code-string">"v1"</span>, <span class="code-property">"new_sqlite_classes"</span>: [<span class="code-string">"OrchestratorAgent"</span>] }</span>
+<span class="code-line">  ],</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"r2_buckets"</span>: [</span>
+<span class="code-line">    { <span class="code-property">"binding"</span>: <span class="code-string">"SNAPSHOTS"</span>, <span class="code-property">"bucket_name"</span>: <span class="code-string">"competitor-pulse-snapshots"</span> }</span>
+<span class="code-line">  ],</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"ai"</span>: { <span class="code-property">"binding"</span>: <span class="code-string">"AI"</span> },</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"vars"</span>: {</span>
+<span class="code-line">    <span class="code-property">"CF_ACCOUNT_ID"</span>: <span class="code-string">"48f381bf59212dbd98d2b424ba4b9a04"</span>,</span>
+<span class="code-line">    <span class="code-property">"AI_GATEWAY_SLUG"</span>: <span class="code-string">"competitor-pulse"</span>,</span>
+<span class="code-line">    <span class="code-property">"BROWSER_RUN_BASE"</span>: <span class="code-string">"https://api.cloudflare.com/client/v4/accounts"</span></span>
+<span class="code-line">  },</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"triggers"</span>: {</span>
+<span class="code-line">    <span class="code-property">"crons"</span>: [<span class="code-string">"*/30 * * * *"</span>]</span>
+<span class="code-line">  },</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-property">"observability"</span>: { <span class="code-property">"enabled"</span>: <span class="code-keyword">true</span> }</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl"><strong>Top of the file:</strong> "Hi Cloudflare, I'm a project called <code>competitor-pulse</code>. My code starts at <code>src/index.ts</code>."</p>
+              <p class="tl"><strong>compatibility_date / flags:</strong> "Use the platform features as they existed in May 2026, and let me use Node-style libraries." (Pins behaviour so future platform changes don't break us.)</p>
+              <p class="tl"><strong>durable_objects:</strong> "Give me one Durable Object called <code>Orchestrator</code>. The actual class is named <code>OrchestratorAgent</code> in my code."</p>
+              <p class="tl"><strong>migrations:</strong> "This is a brand-new DO class that uses <span class="term" data-definition="SQLite is a tiny, file-based database engine that runs inside the program using it — no separate server. Cloudflare embeds a copy inside each Durable Object.">SQLite</span> for storage." (Tells the platform: prepare a SQL-capable storage slot for it.)</p>
+              <p class="tl"><strong>r2_buckets:</strong> "Hand me a reference to my R2 bucket. Inside my code, I'll call it <code>SNAPSHOTS</code>."</p>
+              <p class="tl"><strong>ai:</strong> "And one binding called <code>AI</code> for the Workers AI client." (Used through the AI Gateway.)</p>
+              <p class="tl"><strong>vars:</strong> Three plain-text values stamped into the Worker at deploy time — the account ID, the AI Gateway slug, and the Browser Run base URL.</p>
+              <p class="tl"><strong>triggers.crons:</strong> "Fire the <code>scheduled</code> function every 30 minutes." That's the entire scheduler.</p>
+              <p class="tl"><strong>observability:</strong> "Yes please, keep the logs so I can debug in the dashboard."</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Key insight: bindings are the casting call</strong>
+            <p>Every external resource — the DO, the bucket, the AI client — is a <em>binding</em>. The Worker doesn't reach across the network for them; the platform hands them to your code as ready-to-use objects. That's why there are no connection strings or API keys for the database.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 4 — onStart: the DO is its own database
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The Orchestrator is its own database</h2>
+
+        <p>The first time the Durable Object wakes up, it doesn't connect to a database — it <em>creates</em> one inside itself. Here is its first job, <code>onStart()</code>.</p>
+
+        <div class="translation-block animate-in">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+<pre><code><span class="code-line"><span class="code-keyword">export class</span> <span class="code-function">OrchestratorAgent</span> <span class="code-keyword">extends</span> <span class="code-function">Agent</span>&lt;Env&gt; {</span>
+<span class="code-line">  <span class="code-keyword">async</span> <span class="code-function">onStart</span>() {</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`</span>
+<span class="code-line">      <span class="code-keyword">CREATE TABLE IF NOT EXISTS</span> watched_urls (</span>
+<span class="code-line">        id <span class="code-keyword">TEXT PRIMARY KEY</span>,</span>
+<span class="code-line">        url <span class="code-keyword">TEXT NOT NULL UNIQUE</span>,</span>
+<span class="code-line">        label <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        created_at <span class="code-keyword">INTEGER NOT NULL</span>,</span>
+<span class="code-line">        last_scraped_at <span class="code-keyword">INTEGER</span>,</span>
+<span class="code-line">        last_hash <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        last_changed_at <span class="code-keyword">INTEGER</span>,</span>
+<span class="code-line">        status <span class="code-keyword">TEXT DEFAULT</span> <span class="code-string">'active'</span></span>
+<span class="code-line">      )</span>
+<span class="code-line">    `;</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`<span class="code-keyword">CREATE INDEX IF NOT EXISTS</span> idx_watched_status <span class="code-keyword">ON</span> watched_urls(status)`;</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`</span>
+<span class="code-line">      <span class="code-keyword">CREATE TABLE IF NOT EXISTS</span> change_events (</span>
+<span class="code-line">        id <span class="code-keyword">TEXT PRIMARY KEY</span>,</span>
+<span class="code-line">        url_id <span class="code-keyword">TEXT NOT NULL</span>,</span>
+<span class="code-line">        detected_at <span class="code-keyword">INTEGER NOT NULL</span>,</span>
+<span class="code-line">        prev_hash <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        new_hash <span class="code-keyword">TEXT NOT NULL</span>,</span>
+<span class="code-line">        diff_size <span class="code-keyword">INTEGER</span>,</span>
+<span class="code-line">        r2_key_prev <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        r2_key_new <span class="code-keyword">TEXT NOT NULL</span>,</span>
+<span class="code-line">        summary <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        model_used <span class="code-keyword">TEXT</span>,</span>
+<span class="code-line">        <span class="code-keyword">FOREIGN KEY</span> (url_id) <span class="code-keyword">REFERENCES</span> watched_urls(id)</span>
+<span class="code-line">      )</span>
+<span class="code-line">    `;</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`<span class="code-keyword">CREATE INDEX IF NOT EXISTS</span> idx_change_url_time <span class="code-keyword">ON</span> change_events(url_id, detected_at <span class="code-keyword">DESC</span>)`;</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`</span>
+<span class="code-line">      <span class="code-keyword">CREATE TABLE IF NOT EXISTS</span> stats (</span>
+<span class="code-line">        key <span class="code-keyword">TEXT PRIMARY KEY</span>,</span>
+<span class="code-line">        value <span class="code-keyword">INTEGER NOT NULL</span></span>
+<span class="code-line">      )</span>
+<span class="code-line">    `;</span>
+<span class="code-line">    <span class="code-keyword">for</span> (<span class="code-keyword">const</span> key <span class="code-keyword">of</span> [<span class="code-string">"total_scrapes"</span>, <span class="code-string">"total_changes"</span>, <span class="code-string">"total_llm_calls"</span>]) {</span>
+<span class="code-line">      <span class="code-keyword">this</span>.sql`<span class="code-keyword">INSERT OR IGNORE INTO</span> stats (key, value) <span class="code-keyword">VALUES</span> (${key}, <span class="code-number">0</span>)`;</span>
+<span class="code-line">    }</span>
+<span class="code-line">  }</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl"><strong>Class signature:</strong> "I'm an <code>Agent</code> — a Durable Object with batteries included (the SDK that comes with Cloudflare Agents)." The <code>Env</code> bit means "I'll be handed the bindings from wrangler.jsonc."</p>
+              <p class="tl"><strong>onStart():</strong> The platform calls this exactly once, the first time this DO ever runs. Think of it as the actor's first day on set: set up your dressing room.</p>
+              <p class="tl"><strong>watched_urls table:</strong> "Here's where I'll keep every URL the user added — its id, the URL, a label, when it was created, when we last scraped it, the last <span class="term" data-definition="A hash is a short fingerprint of a piece of text. Same text in, same hash out; even a one-character change produces a wildly different hash. Used to detect changes cheaply.">hash</span> we saw, and whether it's still active."</p>
+              <p class="tl"><strong>idx_watched_status:</strong> "Build a quick lookup index by status so I can find all active URLs fast."</p>
+              <p class="tl"><strong>change_events table:</strong> "And here's where I'll record every change I detect — which URL, when, the old fingerprint, the new fingerprint, the R2 keys for the before/after markdown, and the AI summary."</p>
+              <p class="tl"><strong>stats table + the for-loop:</strong> "Finally, a little counter table. Seed it with three zeros for scrapes, changes, and LLM calls." (<code>INSERT OR IGNORE</code> means: only insert if the row isn't already there — safe to re-run.)</p>
+              <p class="tl"><strong>The big idea:</strong> No <code>new DatabaseClient(...)</code>. No connection string. The <code>this.sql\`...\`</code> calls run SQL <em>inside</em> the Durable Object — the SQLite <em>is</em> the DO.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">🔒</div>
+          <div class="callout-content">
+            <strong class="callout-title">Aha! — the single-writer guarantee</strong>
+            <p>A Durable Object isn't just "a class with state." It's a <strong>single-writer guarantee</strong>. The platform makes sure only one copy of the Orchestrator runs in the whole world at any moment — that's why we don't need locks, transactions, or a separate database. The SQLite <em>is</em> the database, and only one writer ever touches it. That's the property that lets us collapse "Postgres + Redis + cron daemon" into one class.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 5 — Group chat: Cron → Worker → Orchestrator
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Watch the cron call. It pokes the Worker, not the DO.</h2>
+
+        <p>A common confusion: "If the Orchestrator does the scheduling, why doesn't the cron call it directly?" Because <strong>only Workers receive platform events</strong>. The cron pokes the Worker; the Worker forwards the poke. Eavesdrop on the conversation:</p>
+
+        <div class="chat-window" id="chat-module2-cron">
+          <div class="chat-messages">
+
+            <div class="chat-message" data-msg="0" data-sender="cron" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-4)">⏰</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-4)">Cron</span>
+                <p>It&apos;s been 30 minutes. Wake up.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="1" data-sender="worker" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">⚡</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Worker</span>
+                <p>Got it. Hey Orchestrator — cron says hi. Run a round.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="2" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-3)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-3)">Orchestrator</span>
+                <p>On it. I&apos;ll fan-out the scrapes myself — you don&apos;t need to babysit.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="3" data-sender="worker" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">⚡</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Worker</span>
+                <p>Cron — done in 4s. Going back to sleep.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="4" data-sender="cron" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-4)">⏰</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-4)">Cron</span>
+                <p>Cool. See you in 30.</p>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="chat-typing" id="chat-module2-cron-typing" style="display:none">
+            <div class="chat-avatar" id="chat-module2-cron-typing-avatar">?</div>
+            <div class="chat-typing-dots">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+
+          <div class="chat-controls">
+            <button class="btn chat-next-btn">Next message</button>
+            <button class="btn chat-all-btn">Play all</button>
+            <button class="btn chat-reset-btn">Replay</button>
+            <span class="chat-progress"></span>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">📬</div>
+          <div class="callout-content">
+            <strong class="callout-title">The Worker is the mailroom</strong>
+            <p>Every incoming event — HTTP request, cron tick, queue message — enters through the Worker. The Worker is stateless and disposable; the Orchestrator is stateful and singular. Keeping that split clean is the whole reason this codebase fits in ~600 lines.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 6 — Drag-and-drop quiz
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Which actor takes the call?</h2>
+
+        <p>Drag each capability to the actor whose job it is. There's exactly one right home for each.</p>
+
+        <div class="dnd-container" id="dnd-module2">
+          <div class="dnd-chips">
+            <div class="dnd-chip" draggable="true" data-answer="browser-run">Render a JavaScript-heavy page</div>
+            <div class="dnd-chip" draggable="true" data-answer="r2">Store a 200 KB markdown snapshot for $0.015/GB</div>
+            <div class="dnd-chip" draggable="true" data-answer="ai-gateway">Generate a 3-bullet summary of a diff</div>
+            <div class="dnd-chip" draggable="true" data-answer="cron">Run a function every 30 minutes</div>
+            <div class="dnd-chip" draggable="true" data-answer="orchestrator">Hold the single source of truth for watched URLs</div>
+            <div class="dnd-chip" draggable="true" data-answer="worker">Match the request origin against an allowlist</div>
+          </div>
+
+          <div class="dnd-zones">
+            <div class="dnd-zone" data-correct="browser-run">
+              <p class="dnd-zone-label"><strong>Browser Run</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="r2">
+              <p class="dnd-zone-label"><strong>R2</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="ai-gateway">
+              <p class="dnd-zone-label"><strong>AI Gateway → OpenRouter</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="cron">
+              <p class="dnd-zone-label"><strong>Cron Trigger</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="orchestrator">
+              <p class="dnd-zone-label"><strong>Orchestrator DO</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="worker">
+              <p class="dnd-zone-label"><strong>Worker (Hono)</strong></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+          </div>
+
+          <div class="dnd-controls">
+            <button class="btn dnd-check-btn" onclick="checkDnD('dnd-module2')">Check matches</button>
+            <button class="btn dnd-reset-btn" onclick="resetDnD('dnd-module2')">Reset</button>
+            <div class="dnd-feedback"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           SCREEN 7 — Recap + tease Module 3
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Seven actors, two stages</h2>
+
+        <p>You now know every face in the production. But a film isn't a cast list — it's scenes. There are actually <strong>two</strong> running in this codebase, and you've only watched one.</p>
+
+        <div class="icon-rows">
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-1)">👆</div>
+            <div>
+              <strong>Scene A — The user-driven flow (Module 1)</strong>
+              <p>You click "Watch this URL." A request goes Browser → Worker → Orchestrator → response. Fast, synchronous, the camera follows you.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-4)">⏰</div>
+            <div>
+              <strong>Scene B — The cron-driven flow (next module)</strong>
+              <p>Every 30 minutes, with no user in sight, the Orchestrator wakes up and fans out scrape jobs across Browser Run, R2, and the AI Gateway. No browser is open. Most of the interesting work happens here.</p>
+            </div>
+          </div>
+        </div>
+
+        <p>In <strong>Module 3 — Two Conversations</strong>, we put both flows on screen at the same time and watch every actor you just met play their part in one full ensemble scene.</p>
+      </section>
+
+    </div>
+  </div>
+</section>

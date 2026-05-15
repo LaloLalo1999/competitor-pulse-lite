@@ -1,0 +1,519 @@
+<section class="module" id="module-6" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">06</span>
+      <h1 class="module-title">When the Edge Bites Back</h1>
+      <p class="module-subtitle">A ship's logbook on a long voyage. Nobody reads it until the storm hits — then the captain reads every entry to find out exactly when things started going wrong.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ============================================================
+           SCREEN 1 — Straight into the failure inventory
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Five ways this thing breaks</h2>
+
+        <p>Modules 1-5 showed the system when everything works. Now let's break it. For each failure: <strong>what does the user see, what does the system do, and what trace gets left behind for you to debug?</strong></p>
+
+        <div class="icon-rows">
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-1)">🔑</div>
+            <div>
+              <strong>Auth fails</strong>
+              <p>No token, or the wrong token. Server answers <code>401</code> or <code>403</code> and fires a PostHog event.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-2)">📨</div>
+            <div>
+              <strong>Invalid body / invalid URL</strong>
+              <p>Zod refuses the input. The response carries the exact field errors so the frontend can show them.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-3)">🕷️</div>
+            <div>
+              <strong>Scrape fails</strong>
+              <p>Browser Run timed out, returned 429, or the page is gone. The URL gets stamped <code>status='error'</code>.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-4)">🤖</div>
+            <div>
+              <strong>LLM fails</strong>
+              <p>OpenRouter timed out or returned 500. We log a warning and return a hard-coded fallback string.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-5)">📦</div>
+            <div>
+              <strong>Snapshot missing</strong>
+              <p>The R2 key isn't there anymore. The frontend gets a typed message instead of a crash.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">The principle: <span class="term" data-definition="Fail-soft means a downstream failure (one scrape, one LLM call) is allowed to fail without crashing the upstream actor (the whole cron round). Think of a string of holiday lights wired in parallel instead of in series: one bulb dies, the rest keep glowing. When talking to AI you'd say 'make this call fail-soft — log the error and return a fallback instead of throwing.'">fail-soft</span></strong>
+            <p>Never let a downstream failure crash an upstream actor. One bad scrape doesn't stop the round. One bad LLM call doesn't stop the diff. One missing snapshot doesn't crash the page.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 2 — Auth failure: 401 vs 403 + PostHog event
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Failure 1 — Auth fails</h2>
+
+        <p>The auth check is two lines. The interesting part is the <em>distinction</em> between "you didn't send a token" and "you sent the wrong token."</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line"><span class="code-keyword">const</span> token = c.req.<span class="code-function">header</span>(<span class="code-string">"X-Auth-Token"</span>) ?? <span class="code-string">""</span>;</span>
+<span class="code-line"><span class="code-keyword">if</span> (!<span class="code-function">constantTimeEqual</span>(token, expected)) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"unauthorized"</span> }, token ? <span class="code-number">403</span> : <span class="code-number">401</span>);</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Read whatever the client put in the <code>X-Auth-Token</code> header. If they didn't send one, treat it as the empty string.</p>
+              <p class="tl">Compare it to what we're expecting, in constant time so an attacker can't measure how long the comparison takes (Module 5).</p>
+              <p class="tl">If the comparison fails, return <code>unauthorized</code> — but with two different status codes. <code>401</code> means "I need a token." <code>403</code> means "the token you sent is wrong." That difference is a <strong>debugging affordance</strong>, not a security feature.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🔍</div>
+          <div class="callout-content">
+            <strong class="callout-title"><span class="term" data-definition="A 401 from the server means 'I don't see any credentials — try sending some.' A 403 means 'I see your credentials and I'm refusing them.' Same idea as a bouncer: 401 is 'where's your ID?' and 403 is 'this ID isn't getting you in.' Different codes, same outcome from the user's perspective, but the difference tells you whether the client even tried.">401 vs 403</span> isn't pedantic</strong>
+            <p>When you're staring at production logs at 2am, "the client never sent a token" and "the client sent a token I rejected" are wildly different debugging stories. One is a frontend bug. The other is a stolen key.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 3 — The middleware fires a PostHog event on every failure
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Every rejection gets a receipt</h2>
+
+        <p>The auth check returns a status code. The <em>middleware</em> around it does something extra — it tells PostHog about it, so you can spot brute-force attempts in a dashboard.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line">app.<span class="code-function">use</span>(<span class="code-string">"/api/*"</span>, <span class="code-keyword">async</span> (c, next) => {</span>
+<span class="code-line">  <span class="code-keyword">const</span> result = <span class="code-keyword">await</span> <span class="code-function">requireAuth</span>(c, next);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (result &amp;&amp; (result.status === <span class="code-number">401</span> || result.status === <span class="code-number">403</span>)) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> ph = c.env.POSTHOG_API_KEY</span>
+<span class="code-line">      ? <span class="code-function">createPostHogClient</span>(c.env.POSTHOG_API_KEY, c.env.POSTHOG_HOST ?? <span class="code-string">"https://us.i.posthog.com"</span>)</span>
+<span class="code-line">      : <span class="code-keyword">null</span>;</span>
+<span class="code-line">    <span class="code-keyword">if</span> (ph) {</span>
+<span class="code-line">      ph.<span class="code-function">capture</span>({</span>
+<span class="code-line">        <span class="code-property">distinctId</span>: <span class="code-string">"server"</span>,</span>
+<span class="code-line">        <span class="code-property">event</span>: <span class="code-string">"request unauthorized"</span>,</span>
+<span class="code-line">        <span class="code-property">properties</span>: {</span>
+<span class="code-line">          <span class="code-property">path</span>: c.req.path,</span>
+<span class="code-line">          <span class="code-property">method</span>: c.req.method,</span>
+<span class="code-line">          <span class="code-property">status</span>: result.status,</span>
+<span class="code-line">          <span class="code-property">$process_person_profile</span>: <span class="code-keyword">false</span>,</span>
+<span class="code-line">        },</span>
+<span class="code-line">      });</span>
+<span class="code-line">      <span class="code-keyword">await</span> ph.<span class="code-function">shutdown</span>();</span>
+<span class="code-line">    }</span>
+<span class="code-line">  }</span>
+<span class="code-line">  <span class="code-keyword">return</span> result;</span>
+<span class="code-line">});</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Wrap every <code>/api/*</code> route. Run the auth check first.</p>
+              <p class="tl">If the auth check returned a 401 or a 403, the request never made it to the actual handler — but we still want a record.</p>
+              <p class="tl">Spin up a PostHog client (only if the API key is configured — fail-soft if it isn't).</p>
+              <p class="tl">Fire one event called <code>request unauthorized</code> with the path, method, and the exact status code. <code>distinctId: "server"</code> labels this as a server-fired event, not a user action. <code>$process_person_profile: false</code> tells PostHog not to create a "person" profile for the server itself.</p>
+              <p class="tl">Wait for the event to send, then continue. The rejection still happens — we just leave a breadcrumb on the way out.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Aha! — the <code>distinctId: 'server'</code> pattern</strong>
+            <p>Every error path in this codebase passes <code>distinctId: "server"</code> and <code>$process_person_profile: false</code> to PostHog. This is a serverless thing: there is no logged-in user to attribute the event to (the cron fired it, not a person), and we don't want PostHog creating a "person" profile every time the server does something. <strong>Server-fired events get their own constant distinctId.</strong> Once you see this pattern, you'll see it everywhere.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 4 — Invalid body: the Zod error envelope
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Failure 2 — Invalid body, invalid URL</h2>
+
+        <p>When the body is malformed, we don't crash — we send back a structured <span class="term" data-definition="An error envelope is a response body with a consistent shape (e.g. `{ error: 'code', issues: {...} }`) that the frontend knows how to parse on every failure. The opposite is returning raw error strings or HTML stack traces — those make the frontend write a different handler for every backend bug. When talking to AI you'd say 'wrap all error responses in an error envelope with an `error` code and optional `issues` field.'">error envelope</span> with field-by-field details.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line">app.<span class="code-function">post</span>(<span class="code-string">"/api/urls"</span>, <span class="code-keyword">async</span> (c) => {</span>
+<span class="code-line">  <span class="code-keyword">const</span> body = <span class="code-keyword">await</span> c.req.<span class="code-function">json</span>().<span class="code-function">catch</span>(() => <span class="code-keyword">null</span>);</span>
+<span class="code-line">  <span class="code-keyword">const</span> parsed = AddUrlSchema.<span class="code-function">safeParse</span>(body);</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (!parsed.success) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"invalid_body"</span>, <span class="code-property">issues</span>: parsed.error.<span class="code-function">flatten</span>().fieldErrors }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> urlCheck = <span class="code-function">isAllowedUrl</span>(parsed.data.url);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!urlCheck.ok) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"URL not allowed"</span>, <span class="code-property">reason</span>: urlCheck.reason }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line">  <span class="code-comment">// …happy path…</span></span>
+<span class="code-line">});</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Try to parse the request body as JSON. If it's malformed, treat it as <code>null</code> — don't throw.</p>
+              <p class="tl">Hand it to Zod's schema. <code>safeParse</code> never throws — it returns <code>{ success, error }</code> or <code>{ success, data }</code>.</p>
+              <p class="tl">If parsing failed, echo back <strong>which fields are wrong</strong>. The frontend can highlight the exact input box.</p>
+              <p class="tl">If parsing succeeded but the URL is blocked (private IP, file://, javascript:, etc. — Module 5), send back a 400 with a human-readable <code>reason</code>.</p>
+              <p class="tl">Only past these two gates do we touch the database.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 5 — Scrape fails: the four-trail trace
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Failure 3 — Scrape fails (the big one)</h2>
+
+        <p>This is the most-instrumented failure in the system. When Browser Run times out or returns 429, <strong>four different things happen</strong> — and that's on purpose.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line">} <span class="code-keyword">catch</span> (error) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> message = error <span class="code-keyword">instanceof</span> Error ? error.message : <span class="code-string">"unknown_error"</span>;</span>
+<span class="code-line">  console.<span class="code-function">error</span>(JSON.<span class="code-function">stringify</span>({ <span class="code-property">level</span>: <span class="code-string">"error"</span>, <span class="code-property">message</span>: <span class="code-string">"scrape_failed"</span>, <span class="code-property">url</span>: watched.url, <span class="code-property">error</span>: message }));</span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql`UPDATE watched_urls SET status = 'error', last_scraped_at = ${Date.<span class="code-function">now</span>()} WHERE id = ${watched.id}`;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (<span class="code-keyword">this</span>.env.POSTHOG_API_KEY) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> ph = <span class="code-function">createPostHogClient</span>(</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_API_KEY,</span>
+<span class="code-line">      <span class="code-keyword">this</span>.env.POSTHOG_HOST ?? <span class="code-string">"https://us.i.posthog.com"</span></span>
+<span class="code-line">    );</span>
+<span class="code-line">    ph.<span class="code-function">capture</span>({</span>
+<span class="code-line">      <span class="code-property">distinctId</span>: <span class="code-string">"server"</span>,</span>
+<span class="code-line">      <span class="code-property">event</span>: <span class="code-string">"url scrape failed"</span>,</span>
+<span class="code-line">      <span class="code-property">properties</span>: {</span>
+<span class="code-line">        <span class="code-property">url_id</span>: watched.id,</span>
+<span class="code-line">        <span class="code-property">url</span>: watched.url,</span>
+<span class="code-line">        <span class="code-property">label</span>: watched.label ?? <span class="code-keyword">null</span>,</span>
+<span class="code-line">        <span class="code-property">error</span>: message,</span>
+<span class="code-line">        <span class="code-property">$process_person_profile</span>: <span class="code-keyword">false</span>,</span>
+<span class="code-line">      },</span>
+<span class="code-line">    });</span>
+<span class="code-line">    <span class="code-keyword">if</span> (error <span class="code-keyword">instanceof</span> Error) {</span>
+<span class="code-line">      ph.<span class="code-function">captureException</span>(error, <span class="code-string">"server"</span>);</span>
+<span class="code-line">    }</span>
+<span class="code-line">    <span class="code-keyword">await</span> ph.<span class="code-function">shutdown</span>();</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> { <span class="code-property">status</span>: <span class="code-string">"error"</span>, <span class="code-property">error</span>: { <span class="code-property">url_id</span>: watched.id, <span class="code-property">url</span>: watched.url, <span class="code-property">error</span>: message } };</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">When <em>anything</em> inside <code>scrapeOne</code> throws — timeout, 429, network blip, malformed HTML — this catch block runs.</p>
+              <p class="tl">Pull a string out of the error (handling the case where someone <code>throw</code>s a non-Error object).</p>
+              <p class="tl">Write a single line of <span class="term" data-definition="Structured logging means each log line is a JSON object with named fields (level, message, url, error) instead of a free-form sentence. Cloudflare indexes these fields automatically, so you can query 'show me every log where level=error AND message=scrape_failed' instead of grepping through gigabytes of text. When talking to AI you'd say 'log this as structured JSON with a level field.'">structured JSON</span> to stderr. Cloudflare's logs panel will index it by <code>level</code> and <code>message</code>.</p>
+              <p class="tl"><strong>Mark the URL row as <span class="term" data-definition="Sticky state means a value that persists across runs until something deliberately changes it. The `status='error'` flag stays on the URL row even after the round ends — the next dashboard load still shows the URL in red. It's only cleared when the next successful scrape rewrites it. Think of it like a 'check engine' light that stays on until you fix the car.">status='error'</span> in SQLite.</strong> The dashboard reads this on the next render and shows the URL in red. This is sticky — it stays red until a successful scrape rewrites it.</p>
+              <p class="tl">If PostHog is configured, fire a <code>url scrape failed</code> event with all the context the analytics dashboard needs: which URL, what label, what error message.</p>
+              <p class="tl">Also send the raw exception to PostHog's error tracking via <code>captureException</code> — that gives us a stack trace with one click.</p>
+              <p class="tl">Return a typed result. <strong>This does not throw.</strong> The calling <code>runRound</code> sees <code>{ status: 'error', error: … }</code>, adds it to the errors array, and keeps scraping the other URLs. One failed scrape does not stop the round.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 6 — Three trails: pattern cards
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Three trails to follow at 2am</h2>
+
+        <p>That one catch block writes to <strong>three different debugging surfaces</strong>. Each one answers a different question.</p>
+
+        <div class="pattern-cards">
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">📜</div>
+            <h4 class="pattern-title">The Cloudflare trail</h4>
+            <p class="pattern-desc"><code>console.error</code> and <code>console.warn</code> with structured JSON show up in the Workers logs panel. Searchable by <code>level</code> and <code>message</code>. Enabled by <code>"observability": { "enabled": true }</code> in <code>wrangler.jsonc</code>.</p>
+            <p class="pattern-desc"><strong>Use it for:</strong> "what happened in the last 15 minutes?"</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">📊</div>
+            <h4 class="pattern-title">The PostHog trail</h4>
+            <p class="pattern-desc">Every meaningful action fires an event: <code>url added</code>, <code>url changed</code>, <code>url scrape failed</code>, <code>scrape round completed</code>, <code>request unauthorized</code>. Build funnels, charts, or alerts on top.</p>
+            <p class="pattern-desc"><strong>Use it for:</strong> "is this getting worse over time?"</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+            <div class="pattern-icon" style="background: var(--color-actor-3)">🟥</div>
+            <h4 class="pattern-title">The SQLite trail</h4>
+            <p class="pattern-desc">The <code>status</code> column on <code>watched_urls</code> is sticky. The dashboard renders <code>status='error'</code> rows in red. Self-healing only when the URL is re-added or scraped successfully.</p>
+            <p class="pattern-desc"><strong>Use it for:</strong> "which URLs are currently broken right now?"</p>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🧭</div>
+          <div class="callout-content">
+            <strong class="callout-title">Three trails, three time horizons</strong>
+            <p>Cloudflare logs are the <em>recent past</em>. PostHog is the <em>trend</em>. SQLite is the <em>now</em>. When AI says "this is done, it works," ask: "Where would the error end up if Browser Run was down?" The answer is "all three."</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 7 — Failure 4 & 5: LLM fails and snapshot missing
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Failures 4 &amp; 5 — when the side characters break</h2>
+
+        <p>The LLM and R2 are the system's two flakiest dependencies. Both have the same defense: <strong>return a typed fallback string instead of crashing</strong>.</p>
+
+        <h3 style="font-family: var(--font-display); font-size: var(--text-xl); margin-top: var(--space-8); margin-bottom: var(--space-3);">When OpenRouter fails</h3>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line"><span class="code-keyword">if</span> (!<span class="code-keyword">this</span>.env.OPENROUTER_TOKEN || !<span class="code-keyword">this</span>.env.CF_AIG_TOKEN) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> isInitial ? <span class="code-string">"Initial snapshot captured."</span> : <span class="code-string">"Change detected. LLM summary unavailable."</span>;</span>
+<span class="code-line">}</span>
+<span class="code-line"><span class="code-comment">// …call gateway…</span></span>
+<span class="code-line"><span class="code-keyword">if</span> (!response.ok) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> reason = payload?.error?.message ?? `openrouter_http_${response.status}`;</span>
+<span class="code-line">  console.<span class="code-function">warn</span>(JSON.<span class="code-function">stringify</span>({ <span class="code-property">level</span>: <span class="code-string">"warn"</span>, <span class="code-property">message</span>: <span class="code-string">"summary_failed"</span>, reason }));</span>
+<span class="code-line">  <span class="code-keyword">return</span> isInitial ? <span class="code-string">"Initial snapshot captured."</span> : <span class="code-string">"Change detected. Summary request failed."</span>;</span>
+<span class="code-line">}</span>
+<span class="code-line"><span class="code-keyword">return</span> payload?.choices?.[<span class="code-number">0</span>]?.message?.content?.<span class="code-function">trim</span>() || <span class="code-string">"Change detected."</span>;</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Before we even try, check if the API tokens are configured. If not, return a hard-coded fallback string. The change is still recorded; we just don't have an LLM summary.</p>
+              <p class="tl">Call the LLM gateway. If the response isn't OK, log a <code>warn</code> (not <code>error</code> — it's not catastrophic) and return a different fallback.</p>
+              <p class="tl">If the LLM returned something, trim it. If it returned an empty string, fall back to a generic <code>"Change detected."</code>. <strong>The diff is the source of truth; the summary is decoration.</strong></p>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="font-family: var(--font-display); font-size: var(--text-xl); margin-top: var(--space-8); margin-bottom: var(--space-3);">When a snapshot is gone from R2</h3>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line"><span class="code-keyword">async</span> <span class="code-function">getEventDiff</span>(eventId: <span class="code-keyword">string</span>): Promise&lt;EventDiff | <span class="code-keyword">null</span>&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> event = <span class="code-keyword">this</span>.<span class="code-function">findEvent</span>(eventId);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!event) <span class="code-keyword">return</span> <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> latest = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">readSnapshot</span>(event.r2_key_new);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (latest === <span class="code-keyword">null</span>) <span class="code-keyword">return</span> <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (!event.r2_key_prev) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { event, <span class="code-property">diff</span>: <span class="code-string">"Initial snapshot captured."</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> previous = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">readSnapshot</span>(event.r2_key_prev);</span>
+<span class="code-line">  <span class="code-keyword">const</span> diff = previous === <span class="code-keyword">null</span></span>
+<span class="code-line">    ? <span class="code-string">"Previous snapshot is no longer available."</span></span>
+<span class="code-line">    : <span class="code-function">createPatch</span>(`${event.label ?? event.url}.md`, previous, latest);</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> { event, diff };</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Look up the event. If we don't even have a row for it, return <code>null</code> — the route turns that into a typed 404.</p>
+              <p class="tl">Read the newest snapshot from R2. If R2 returns <code>null</code> (key was deleted, never existed, lifecycle policy reaped it), bail out the same way.</p>
+              <p class="tl">If this is the very first snapshot for the URL, there's nothing to diff against — return the literal string <code>"Initial snapshot captured."</code>.</p>
+              <p class="tl">Otherwise read the previous snapshot too. If <em>that</em> one is gone, return the string <code>"Previous snapshot is no longer available."</code> instead of crashing. The frontend renders it as the diff body.</p>
+              <p class="tl">Notice: every branch returns a <em>typed shape</em>. The frontend never sees an exception — only a known message it can display.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 8 — Drag and drop: 7 failures -> 7 outcomes
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Match the failure to what the user sees</h2>
+
+        <p>Seven things go wrong. Seven different things the user (or the system) sees as a result. Drag each failure onto its outcome.</p>
+
+        <div class="dnd-container">
+          <div class="dnd-chips">
+            <div class="dnd-chip" draggable="true" data-answer="wrong-token">Wrong X-Auth-Token sent</div>
+            <div class="dnd-chip" draggable="true" data-answer="no-token">No X-Auth-Token sent</div>
+            <div class="dnd-chip" draggable="true" data-answer="empty-url">URL field is empty</div>
+            <div class="dnd-chip" draggable="true" data-answer="private-ip">URL field is http://10.0.0.1/admin</div>
+            <div class="dnd-chip" draggable="true" data-answer="browser-429">Browser Run returns 429</div>
+            <div class="dnd-chip" draggable="true" data-answer="openrouter-500">OpenRouter returns 500</div>
+            <div class="dnd-chip" draggable="true" data-answer="r2-missing">Snapshot key was deleted from R2</div>
+          </div>
+          <div class="dnd-zones">
+            <div class="dnd-zone" data-correct="wrong-token">
+              <p class="dnd-zone-label"><code>403 unauthorized</code></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="no-token">
+              <p class="dnd-zone-label"><code>401 unauthorized</code></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="empty-url">
+              <p class="dnd-zone-label"><code>400 invalid_body</code> with Zod field issues</p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="private-ip">
+              <p class="dnd-zone-label"><code>400 URL not allowed</code> with <code>reason: private_ip</code></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="browser-429">
+              <p class="dnd-zone-label">URL marked <code>status='error'</code> on the dashboard (red row)</p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="openrouter-500">
+              <p class="dnd-zone-label">Summary text: <code>"Change detected. Summary request failed."</code></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+            <div class="dnd-zone" data-correct="r2-missing">
+              <p class="dnd-zone-label">Diff text: <code>"Previous snapshot is no longer available."</code></p>
+              <div class="dnd-zone-target">Drop here</div>
+            </div>
+          </div>
+          <button class="btn" onclick="checkDnD()">Check Matches</button>
+          <button class="btn" onclick="resetDnD()">Reset</button>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 9 — Two-question quiz
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Two debugging puzzles</h2>
+
+        <div class="quiz-container" id="quiz-module6">
+
+          <div class="scenario-block">
+            <div class="scenario-context">
+              <span class="scenario-label">Scenario</span>
+              <p>You hit <code>/api/urls</code> with <strong>no</strong> <code>X-Auth-Token</code> header. The server logs show a PostHog event <code>request unauthorized</code> with <code>status: 401</code>. Then you retry the same request with a <strong>wrong</strong> token. What status code does the server return on the second attempt?</p>
+            </div>
+            <div class="quiz-question-block"
+                 data-correct="option-b"
+                 data-explanation-right="Exactly. The code is `token ? 403 : 401`. 401 means 'I need a token.' 403 means 'the token you sent is wrong.' Same outcome from the user's perspective — but the distinction is a debugging affordance, not a security feature."
+                 data-explanation-wrong="Not quite. Look at the auth line: `token ? 403 : 401`. The ternary picks 403 when *some* token was supplied (even a wrong one), and 401 when the field is empty. It's a debugging hint, not extra security.">
+              <div class="quiz-options">
+                <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>401 again — the result is the same either way</span>
+                </button>
+                <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>403 — different from the first call because <em>some</em> token was supplied</span>
+                </button>
+                <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>400 — bad request</span>
+                </button>
+                <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>500 — the server has no idea what to do</span>
+                </button>
+              </div>
+              <div class="quiz-feedback"></div>
+            </div>
+          </div>
+
+          <div class="scenario-block">
+            <div class="scenario-context">
+              <span class="scenario-label">Scenario</span>
+              <p>Browser Run starts returning <code>429</code> (rate limited) on <strong>every single URL</strong> during a cron round. The round has 12 URLs queued. After the round finishes, what's the state of the system?</p>
+            </div>
+            <div class="quiz-question-block"
+                 data-correct="option-b"
+                 data-explanation-right="Exactly. This is what fail-soft looks like in practice. The system did not crash. Every URL got marked, every event got fired, the round returned typed results, and the cron will run again in 30 minutes. You can now open Cloudflare logs, the PostHog dashboard, or the SQLite-backed UI and answer 'what happened?' from three different angles."
+                 data-explanation-wrong="Look at the orchestrator's catch block (Snippet C in this module). The round uses Promise.allSettled — one rejection doesn't break the others. Each individual failure writes a structured log line, marks the URL row red, fires a PostHog event, and returns a typed error. The round survives.">
+              <div class="quiz-options">
+                <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>The cron handler crashed and no PostHog events were written</span>
+                </button>
+                <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>Every URL row is marked <code>status='error'</code>, every URL has a <code>url scrape failed</code> event, the round returns <code>{ checked: 12, changed: 0, unchanged: 0, errors: [12 rejections] }</code>, and <code>scrape round completed</code> fires with <code>error_count: 12</code></span>
+                </button>
+                <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>The Durable Object self-destructs and restarts</span>
+                </button>
+                <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                  <div class="quiz-option-radio"></div>
+                  <span>Nothing — the system silently fails and you find out next morning</span>
+                </button>
+              </div>
+              <div class="quiz-feedback"></div>
+            </div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module6')">Check Answers</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module6')">Try Again</button>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 10 — Closing reflection
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">You've reached the end</h2>
+
+        <p>Six modules ago, this codebase was a pile of TypeScript files. Now it's a cast of characters with conversations, defenses, and a logbook. You can <strong>reason about which actor handles each part of a request</strong>. You can <strong>tell AI exactly <em>where</em> to add new code</strong> — "put this in the Durable Object," not "put this in the backend somewhere." You can <strong>spot common AI mistakes</strong> like timing attacks, unconditional LLM calls, and SSRF holes before they reach production. And when something breaks, you can <strong>follow one of the three trails</strong> — Cloudflare logs for the last 15 minutes, PostHog for the trend, SQLite for what's broken right now.</p>
+
+        <p>That last skill is the one that compounds. Most of production engineering is reading code you didn't write, in a moment of stress, to find out where the error message is hiding. The system that makes that easy isn't the one with the fewest bugs — it's the one with the most readable failures. CompetitorPulse leaves four trails on purpose, and now you know how to follow them.</p>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">📖</div>
+          <div class="callout-content">
+            <strong class="callout-title">One last thing</strong>
+            <p>Now go open <code>src/orchestrator.ts</code> and re-read it. You'll see things you didn't see before.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</section>

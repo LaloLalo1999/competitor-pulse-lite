@@ -1,5 +1,6 @@
 import { Agent } from "agents";
 import { createPatch } from "diff";
+import { createPostHogClient } from "./posthog";
 import type {
   ChangeEvent,
   ChangeEventDetail,
@@ -297,11 +298,55 @@ export class OrchestratorAgent extends Agent<Env> {
       this.incrementStat("total_changes");
       this.incrementStat("total_llm_calls");
 
+      if (this.env.POSTHOG_API_KEY) {
+        const ph = createPostHogClient(
+          this.env.POSTHOG_API_KEY,
+          this.env.POSTHOG_HOST ?? "https://us.i.posthog.com"
+        );
+        ph.capture({
+          distinctId: "server",
+          event: "url changed",
+          properties: {
+            url_id: watched.id,
+            url: watched.url,
+            label: watched.label ?? null,
+            diff_size: diff.length,
+            is_initial: previous === null,
+            has_summary: Boolean(summary),
+            $process_person_profile: false,
+          },
+        });
+        await ph.shutdown();
+      }
+
       return { status: "changed", eventId };
     } catch (error) {
       const message = error instanceof Error ? error.message : "unknown_error";
       console.error(JSON.stringify({ level: "error", message: "scrape_failed", url: watched.url, error: message }));
       this.sql`UPDATE watched_urls SET status = 'error', last_scraped_at = ${Date.now()} WHERE id = ${watched.id}`;
+
+      if (this.env.POSTHOG_API_KEY) {
+        const ph = createPostHogClient(
+          this.env.POSTHOG_API_KEY,
+          this.env.POSTHOG_HOST ?? "https://us.i.posthog.com"
+        );
+        ph.capture({
+          distinctId: "server",
+          event: "url scrape failed",
+          properties: {
+            url_id: watched.id,
+            url: watched.url,
+            label: watched.label ?? null,
+            error: message,
+            $process_person_profile: false,
+          },
+        });
+        if (error instanceof Error) {
+          ph.captureException(error, "server");
+        }
+        await ph.shutdown();
+      }
+
       return { status: "error", error: { url_id: watched.id, url: watched.url, error: message } };
     }
   }

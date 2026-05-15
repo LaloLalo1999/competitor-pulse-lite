@@ -1,0 +1,109 @@
+<section class="module" id="module-3">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">03</span>
+      <h1 class="module-title">The Orchestrator Has Memory</h1>
+      <p class="module-subtitle">The Durable Object is the notebook keeper: it remembers URLs, latest fingerprints, event history, and counters.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Why a Durable Object exists</h2>
+      <p>A normal serverless request is like a sticky note that disappears after use. A <span class="term" data-definition="A Durable Object is a Cloudflare primitive that gives one named object private state and storage. It is useful when many requests need one consistent source of truth.">Durable Object</span> gives this app one named place to keep monitoring state.</p>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)"><div class="pattern-icon" style="background: var(--color-actor-1)">URL</div><h4 class="pattern-title">watched_urls</h4><p class="pattern-desc">One row per page the project monitors.</p></div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-2)"><div class="pattern-icon" style="background: var(--color-actor-2)">EV</div><h4 class="pattern-title">change_events</h4><p class="pattern-desc">One row each time a snapshot differs from the previous one.</p></div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)"><div class="pattern-icon" style="background: var(--color-actor-4)">ST</div><h4 class="pattern-title">stats</h4><p class="pattern-desc">Small counters for scrapes, changes, and LLM calls.</p></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Tables are the app's memory shelves</h2>
+      <p>The Orchestrator creates its own <span class="term" data-definition="SQLite is a small relational database. In Durable Objects it can be used to store structured rows close to the code that owns them.">SQLite</span> tables when it starts.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">class</span> OrchestratorAgent <span class="code-keyword">extends</span> Agent&lt;Env&gt; {</span>
+<span class="code-line">  <span class="code-keyword">async</span> <span class="code-function">onStart</span>() {</span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql<span class="code-string">`</span></span>
+<span class="code-line"><span class="code-string">      CREATE TABLE IF NOT EXISTS watched_urls (</span></span>
+<span class="code-line"><span class="code-string">        id TEXT PRIMARY KEY,</span></span>
+<span class="code-line"><span class="code-string">        url TEXT NOT NULL UNIQUE,</span></span>
+<span class="code-line"><span class="code-string">        label TEXT,</span></span>
+<span class="code-line"><span class="code-string">        created_at INTEGER NOT NULL,</span></span>
+<span class="code-line"><span class="code-string">        last_scraped_at INTEGER,</span></span>
+<span class="code-line"><span class="code-string">        last_hash TEXT,</span></span>
+<span class="code-line"><span class="code-string">        last_changed_at INTEGER,</span></span>
+<span class="code-line"><span class="code-string">        status TEXT DEFAULT 'active'</span></span>
+<span class="code-line"><span class="code-string">      )</span></span>
+<span class="code-line"><span class="code-string">    `</span>;</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Define the long-lived Orchestrator actor.</p>
+            <p class="tl">When it starts, make sure the storage exists.</p>
+            <p class="tl">Create a watched URLs table if this is the first run.</p>
+            <p class="tl">Give each URL a unique ID and prevent duplicates.</p>
+            <p class="tl">Keep labels, timestamps, the latest fingerprint, and a status flag.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Change detection is fingerprinting</h2>
+      <p>The app does not compare every page visually. It turns markdown into a <span class="term" data-definition="A hash is a short fingerprint made from data. If the content changes, the fingerprint changes too.">hash</span>, compares it to the previous hash, then stores evidence if the fingerprint changed.</p>
+      <div class="flow-steps animate-in">
+        <div class="flow-step"><div class="flow-step-num">1</div><p>Fetch page markdown</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">2</div><p>Hash the markdown</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">3</div><p>Compare with last_hash</p></div>
+        <div class="flow-arrow">-></div>
+        <div class="flow-step"><div class="flow-step-num">4</div><p>Create event only when changed</p></div>
+      </div>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">const</span> markdown = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">fetchMarkdown</span>(watched.url);</span>
+<span class="code-line"><span class="code-keyword">const</span> now = Date.<span class="code-function">now</span>();</span>
+<span class="code-line"><span class="code-keyword">const</span> hash = <span class="code-keyword">await</span> <span class="code-function">sha256</span>(markdown);</span>
+<span class="code-line"><span class="code-keyword">const</span> key = <span class="code-string">`snapshots/${watched.id}/${now}-${hash.slice(0, 12)}.md`</span>;</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">await</span> <span class="code-keyword">this</span>.env.SNAPSHOTS.<span class="code-function">put</span>(key, markdown, {</span>
+<span class="code-line">  httpMetadata: { contentType: <span class="code-string">"text/markdown; charset=utf-8"</span> },</span>
+<span class="code-line">  customMetadata: { url: watched.url, hash }</span>
+<span class="code-line">});</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Ask Browser Run for the page as markdown.</p>
+            <p class="tl">Capture the current time for the evidence key.</p>
+            <p class="tl">Create a fingerprint for this exact content.</p>
+            <p class="tl">Build a stable R2 path using URL ID, timestamp, and hash prefix.</p>
+            <p class="tl">Save the markdown snapshot in R2.</p>
+            <p class="tl">Attach metadata so the object explains what it represents.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Check your debugging instinct</h2>
+      <div class="quiz-container" id="quiz-module3">
+        <div class="quiz-question-block" data-correct="option-a" data-explanation-right="Exactly. If summaries are missing but snapshots exist, the scrape and storage path worked; the LLM summary path is the suspect." data-explanation-wrong="Not quite. Separate snapshot creation from summary creation so you do not debug the wrong layer.">
+          <h3 class="quiz-question">Events are created and R2 keys appear, but summaries say 'LLM summary unavailable'. Where should you look first?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>OpenRouter and Cloudflare AI Gateway tokens.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The React card layout.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The CORS allowed origins list.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module3')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module3')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,525 @@
+<section class="module" id="module-3" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">03</span>
+      <h1 class="module-title">Two Conversations</h1>
+      <p class="module-subtitle">The same house has two front doors — a doorbell for invited guests, and an alarm clock for the cleaning crew that shows up at 3am.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ============================================================
+           SCREEN 1 — Opening hook: callback to Module 1
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Remember Module 1?</h2>
+
+        <p>In <strong>Module 1</strong> you clicked "Add URL" and we traced what happened next. Polite. Single-threaded. Request, then response.</p>
+
+        <p>But that's not when the real work happens. The real work happens at <strong>3:00 AM</strong>, when nobody is looking at the dashboard. The cron fires, the Orchestrator wakes up, and it scrapes <em>every</em> URL at once.</p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🎧</div>
+          <div class="callout-content">
+            <strong class="callout-title">There are two conversations in this system</strong>
+            <p>One is a doorbell ring (the dashboard). The other is an alarm clock at 3am (the cron). Same Worker. Same Orchestrator. Completely different conversation patterns. This module lets you eavesdrop on both.</p>
+          </div>
+        </div>
+
+        <div class="pattern-cards">
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">🚪</div>
+            <h4 class="pattern-title">Front door — synchronous</h4>
+            <p class="pattern-desc">User clicks. <code>POST /api/urls</code>. Worker calls <code>DO.addUrl</code>. Returns 201. Done in milliseconds. <em>You already met this one.</em></p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">⏰</div>
+            <h4 class="pattern-title">Back door — asynchronous</h4>
+            <p class="pattern-desc">Cron fires every 30 min. Worker calls <code>DO.runRound</code>. Scrapes every active URL <em>at the same time</em>. Reports aggregate stats. <em>Today's main event.</em></p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 2 — The cron line, with callout on the expression
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The whole scheduler is one line</h2>
+
+        <p>Before we open the back door, look at how Cloudflare knows when to ring the alarm. The entire scheduler — the thing that fires the round every 30 minutes — lives in the deploy config.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE</span>
+            <pre><code><span class="code-line"><span class="code-property">"triggers"</span>: {</span>
+<span class="code-line">  <span class="code-property">"crons"</span>: [<span class="code-string">"*/30 * * * *"</span>]</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Tell Cloudflare: "you're in charge of scheduling for this Worker."</p>
+              <p class="tl">Here's the schedule. The funny-looking string <code>*/30 * * * *</code> means "every 30 minutes, forever." Cloudflare will wake the Worker up and call its <code>scheduled()</code> function on that schedule.</p>
+              <p class="tl">That's it. No cron daemon, no queue worker, no separate scheduler process.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Aha! — reading a <span class="term" data-definition="A cron expression is a five-field string that describes a recurring schedule. The fields, left to right, are minute, hour, day-of-month, month, and day-of-week. An asterisk means 'every,' and '*/N' in a slot means 'every N units.' Originally from Unix in the 1970s — still the lingua franca of scheduled tasks. When talking to AI, you'd say 'set this to run on a cron of every Monday at 9am' and the AI will turn that into the expression for you.">cron expression</span></strong>
+            <p>Five fields: <strong>minute · hour · day-of-month · month · day-of-week</strong>. <code>*/30</code> in the minute slot means "every 30 minutes." The other four asterisks mean "any hour, any day, any month, any weekday." This single line replaces a separate scheduler process, a cron daemon, and a queue worker — one line of config and the cloud handles the rest.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 3 — Cron handler entry point (Snippet A)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">When the alarm rings: the entry point</h2>
+
+        <p>When that schedule fires, Cloudflare calls one specific function in our code: <code>scheduled()</code>. It's the back-door equivalent of <code>fetch()</code>. Short, polite, hands control to the Orchestrator immediately.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/index.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">async</span> <span class="code-function">scheduled</span>(_event: ScheduledEvent, env: Env) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> orchestrator = <span class="code-keyword">await</span> <span class="code-function">getOrchestrator</span>(env);</span>
+<span class="code-line">  <span class="code-keyword">const</span> roundResult = <span class="code-keyword">await</span> orchestrator.<span class="code-function">runRound</span>();</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> ph = env.POSTHOG_API_KEY</span>
+<span class="code-line">    ? <span class="code-function">createPostHogClient</span>(env.POSTHOG_API_KEY, env.POSTHOG_HOST ?? <span class="code-string">"https://us.i.posthog.com"</span>)</span>
+<span class="code-line">    : <span class="code-keyword">null</span>;</span>
+<span class="code-line">  <span class="code-keyword">if</span> (ph) {</span>
+<span class="code-line">    ph.<span class="code-function">capture</span>({</span>
+<span class="code-line">      <span class="code-property">distinctId</span>: <span class="code-string">"server"</span>,</span>
+<span class="code-line">      <span class="code-property">event</span>: <span class="code-string">"scrape round completed"</span>,</span>
+<span class="code-line">      <span class="code-property">properties</span>: {</span>
+<span class="code-line">        <span class="code-property">checked</span>: roundResult.checked,</span>
+<span class="code-line">        <span class="code-property">changed</span>: roundResult.changed,</span>
+<span class="code-line">        <span class="code-property">unchanged</span>: roundResult.unchanged,</span>
+<span class="code-line">        <span class="code-property">error_count</span>: roundResult.errors.length,</span>
+<span class="code-line">        <span class="code-property">triggered_by</span>: <span class="code-string">"cron"</span>,</span>
+<span class="code-line">        <span class="code-property">$process_person_profile</span>: <span class="code-keyword">false</span>,</span>
+<span class="code-line">      },</span>
+<span class="code-line">    });</span>
+<span class="code-line">    <span class="code-keyword">await</span> ph.<span class="code-function">shutdown</span>();</span>
+<span class="code-line">  }</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">"Hey Worker, the cron just rang." This function runs on the schedule.</p>
+              <p class="tl">Grab the Orchestrator (the foreman) and ask it to run a full round. Wait for the result.</p>
+              <p class="tl">Then if analytics is configured, send PostHog a single summary event: "round done, here's how many we checked, how many changed."</p>
+              <p class="tl">Notice this function does <em>almost nothing itself</em>. It's a doorman. All the actual work lives inside <code>orchestrator.runRound()</code> — that's where the fan-out happens.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 4 — The fan-out: Snippet B + Code↔English
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The fan-out — every URL at once</h2>
+
+        <p>Here's the heart of the back-door conversation. The Orchestrator pulls every active URL from the database, then kicks off <em>every</em> scrape simultaneously with <code><span class="term" data-definition="Promise.all takes a list of pending async tasks and runs them all concurrently, returning when every one has finished. 'Fan-out' is the engineering term for what it does: one caller spawns many parallel children. Cheap on Cloudflare because each fetch runs on its own connection — there's no thread to block. When talking to AI, you'd say 'fan these requests out with Promise.all' to mean 'start them all at the same time, then wait for all to come back.'">Promise.all</span></code>.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">async</span> <span class="code-function">runRound</span>(): Promise&lt;RunRoundResult&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> urls = <span class="code-keyword">this</span>.sql&lt;WatchedUrlRow&gt;`</span>
+<span class="code-line">    SELECT id, url, label, created_at, last_scraped_at, last_hash, last_changed_at, status</span>
+<span class="code-line">    FROM watched_urls</span>
+<span class="code-line">    WHERE status = <span class="code-string">'active'</span></span>
+<span class="code-line">    ORDER BY created_at ASC</span>
+<span class="code-line">  `;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> settled = <span class="code-keyword">await</span> Promise.<span class="code-function">all</span>(urls.<span class="code-function">map</span>((url) =&gt; <span class="code-keyword">this</span>.<span class="code-function">scrapeOne</span>(url)));</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> settled.<span class="code-function">reduce</span>&lt;RunRoundResult&gt;(</span>
+<span class="code-line">    (acc, result) =&gt; {</span>
+<span class="code-line">      acc.checked += <span class="code-number">1</span>;</span>
+<span class="code-line">      <span class="code-keyword">if</span> (result.status === <span class="code-string">"changed"</span>) acc.changed += <span class="code-number">1</span>;</span>
+<span class="code-line">      <span class="code-keyword">if</span> (result.status === <span class="code-string">"unchanged"</span>) acc.unchanged += <span class="code-number">1</span>;</span>
+<span class="code-line">      <span class="code-keyword">if</span> (result.status === <span class="code-string">"error"</span>) acc.errors.<span class="code-function">push</span>(result.error);</span>
+<span class="code-line">      <span class="code-keyword">return</span> acc;</span>
+<span class="code-line">    },</span>
+<span class="code-line">    { <span class="code-property">checked</span>: <span class="code-number">0</span>, <span class="code-property">changed</span>: <span class="code-number">0</span>, <span class="code-property">unchanged</span>: <span class="code-number">0</span>, <span class="code-property">errors</span>: [] }</span>
+<span class="code-line">  );</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Pull the watchlist from SQLite — only the rows still marked active, oldest first.</p>
+              <p class="tl">Here's the magic line: <code>urls.map(...)</code> turns the list into a list of <em>pending</em> scrapes. <code>Promise.all</code> kicks them all off at the same time and waits for <em>all</em> of them to finish.</p>
+              <p class="tl">If you have 3 URLs, you get 3 simultaneous scrapes. If you have 50, you get 50. No "one at a time."</p>
+              <p class="tl">Once everything is back, tally it up: how many checked, how many changed, how many failed. Return the summary.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">⚡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Why this is cheap on Cloudflare</strong>
+            <p>Each <code>fetch</code> in the fan-out runs concurrently — no thread is blocked while waiting for a network response. The Worker just hands the request to the runtime and goes to sleep until the data comes back. You're paying for one <span class="term" data-definition="An idempotent operation produces the same result no matter how many times you run it. Adding 'apple' to a set is idempotent — running it twice doesn't double-add. Saving the same snapshot to R2 with the same key is idempotent — the second write just overwrites with identical data. When talking to AI, you'd say 'make this endpoint idempotent so retries don't double-charge the customer.'">idempotent</span> run of the round, not 50 parallel containers.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 5 — Group chat animation (FLAGSHIP)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Eavesdrop on the round</h2>
+
+        <p>Here is the back-door conversation in full. <strong>Cron</strong> rings the alarm, the <strong>Orchestrator</strong> calls all three <strong>Browser Run</strong> contractors in parallel, hashes the results, stores snapshots in <strong>R2</strong>, and only calls the <strong>AI Gateway</strong> when something actually changed.</p>
+
+        <div class="chat-window" id="round-chat">
+          <div class="chat-messages">
+
+            <div class="chat-message" data-msg="0" data-sender="cron" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-4)">⏰</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-4)">Cron</span>
+                <p>9:30 AM. Round time.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="1" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Pulling active URLs from SQLite… got 3.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="2" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Fan-out time. Three Browser Run calls — all at once, not one after another.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="3" data-sender="browser" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">🌐</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Browser Run</span>
+                <p>Render vercel.com/pricing · stripe.com/pricing · railway.app/pricing — all three jobs received in parallel.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="4" data-sender="browser" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">🌐</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Browser Run</span>
+                <p>Markdown back: 41 KB · 38 KB · 22 KB. All three returned.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="5" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Hashing all three with SHA-256… vercel changed. Stripe same. Railway same.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="6" data-sender="r2" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-3)">📦</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-3)">R2</span>
+                <p>Storing snapshots/b8c2…/…md for vercel. (Stripe + Railway already saved — duplicates skipped on the expensive path.)</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="7" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>AI Gateway — summarize this diff (12 KB) for the changed page.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="8" data-sender="ai" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-5)">🤖</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-5)">AI Gateway</span>
+                <p>Cached? No. Calling <code>openrouter/free</code>. Got 3 bullets back.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="9" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">🎬</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Writing change_event row. Round done: 3 checked, 1 changed, 0 errors.</p>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="chat-typing" id="chat-typing" style="display:none">
+            <div class="chat-avatar" id="round-chat-typing-avatar">?</div>
+            <div class="chat-typing-dots">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+
+          <div class="chat-controls">
+            <button class="btn chat-next-btn">Next Message</button>
+            <button class="btn chat-all-btn">Play All</button>
+            <button class="btn chat-reset-btn">Replay</button>
+            <span class="chat-progress"></span>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 6 — Inside one scrape: Snippet C + flow animation
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Zoom in: what happens to one URL</h2>
+
+        <p>Now we slow down and follow a single URL through the round — specifically, the "changed" path where everything fires. This is what <code>scrapeOne()</code> does for each parallel call.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">private async</span> <span class="code-function">scrapeOne</span>(watched: WatchedUrlRow) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> markdown = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">fetchMarkdown</span>(watched.url);     <span class="code-comment">// Browser Run</span></span>
+<span class="code-line">  <span class="code-keyword">const</span> now = Date.<span class="code-function">now</span>();</span>
+<span class="code-line">  <span class="code-keyword">const</span> hash = <span class="code-keyword">await</span> <span class="code-function">sha256</span>(markdown);                         <span class="code-comment">// SHA-256 fingerprint</span></span>
+<span class="code-line">  <span class="code-keyword">const</span> key = <span class="code-string">`snapshots/${watched.id}/${now}-${hash.slice(0, 12)}.md`</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">await</span> <span class="code-keyword">this</span>.env.SNAPSHOTS.<span class="code-function">put</span>(key, markdown, {                <span class="code-comment">// R2 write</span></span>
+<span class="code-line">    <span class="code-property">httpMetadata</span>: { <span class="code-property">contentType</span>: <span class="code-string">"text/markdown; charset=utf-8"</span> },</span>
+<span class="code-line">    <span class="code-property">customMetadata</span>: { <span class="code-property">url</span>: watched.url, hash }</span>
+<span class="code-line">  });</span>
+<span class="code-line">  <span class="code-keyword">this</span>.<span class="code-function">incrementStat</span>(<span class="code-string">"total_scrapes"</span>);</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (watched.last_hash === hash) {                            <span class="code-comment">// ← short-circuit</span></span>
+<span class="code-line">    <span class="code-keyword">this</span>.sql`UPDATE watched_urls SET last_scraped_at = ${now} WHERE id = ${watched.id}`;</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">status</span>: <span class="code-string">"unchanged"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> previous = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">loadPreviousSnapshot</span>(watched.id);</span>
+<span class="code-line">  <span class="code-keyword">const</span> diff = previous</span>
+<span class="code-line">    ? <span class="code-function">createPatch</span>(<span class="code-string">`${watched.label ?? watched.url}.md`</span>, previous.markdown, markdown)</span>
+<span class="code-line">    : <span class="code-string">"Initial snapshot captured."</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> summary = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">summarizeChange</span>(watched, diff, previous === <span class="code-keyword">null</span>);  <span class="code-comment">// LLM</span></span>
+<span class="code-line">  <span class="code-keyword">const</span> eventId = crypto.<span class="code-function">randomUUID</span>();</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql`</span>
+<span class="code-line">    INSERT INTO change_events (id, url_id, detected_at, prev_hash, new_hash, diff_size,</span>
+<span class="code-line">      r2_key_prev, r2_key_new, summary, model_used)</span>
+<span class="code-line">    VALUES (${eventId}, ${watched.id}, ${now}, ${watched.last_hash}, ${hash}, ${diff.length},</span>
+<span class="code-line">      ${previous?.key ?? <span class="code-keyword">null</span>}, ${key}, ${summary}, ${OPENROUTER_MODEL})</span>
+<span class="code-line">  `;</span>
+<span class="code-line">  <span class="code-keyword">return</span> { <span class="code-property">status</span>: <span class="code-string">"changed"</span>, eventId };</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Ask Browser Run to render the page as markdown.</p>
+              <p class="tl">Compute a SHA-256 hash — a 64-character fingerprint of the markdown. If even one character changes, the hash changes completely.</p>
+              <p class="tl">Save the snapshot to R2. We do this <em>before</em> the hash check — storage is cheap, and we want every snapshot archived.</p>
+              <p class="tl">Here's the cost-saver: if today's hash matches the last hash we saw, the page is identical. Bump <code>last_scraped_at</code>, return "unchanged," and skip everything below. This is a <span class="term" data-definition="A short-circuit is an early exit from a function when a cheap check tells you the rest of the work is unnecessary. Like glancing at the gas gauge before driving to the station — if it's full, you don't need to keep going. Saves time, money, and sometimes API calls. When talking to AI, you'd say 'add a short-circuit here so we don't call the LLM when nothing changed.'">short-circuit</span>.</p>
+              <p class="tl">If we made it past that check, the content actually changed. Load the previous snapshot from R2 and build a <span class="term" data-definition="A diff is a compact description of what changed between two versions of a text — typically as 'remove these lines, add these lines.' It's how Git shows you what's different between two commits. We feed the diff to the LLM instead of the whole document so the AI only sees the new + removed pieces, which is cheaper and more focused. When talking to AI, you'd say 'show me the diff between v1 and v2.'">diff</span> with <code>createPatch</code>.</p>
+              <p class="tl">Send the diff to the LLM and ask for a 3-bullet summary. <em>This is the expensive step</em> — it only runs when something actually changed.</p>
+              <p class="tl">Record the change in the <code>change_events</code> table so the dashboard can show it.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 7 — Data flow animation (9 steps)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Trace the packet — 9 steps for one changed URL</h2>
+
+        <p>Click "Next Step" to watch one URL travel through the round on the "changed" path. Notice how the Orchestrator is the hub — every other actor talks <em>through</em> it, never directly to each other.</p>
+
+        <div class="flow-animation" data-steps='[
+          {"highlight":"flow-rndactor-2","label":"Orchestrator → Browser Run (POST /markdown)","packet":true,"from":"rndactor-1","to":"rndactor-2"},
+          {"highlight":"flow-rndactor-1","label":"Browser Run → Orchestrator (markdown text returns)","packet":true,"from":"rndactor-2","to":"rndactor-1"},
+          {"highlight":"flow-rndactor-1","label":"Orchestrator → SHA-256 (compute hash of the markdown)"},
+          {"highlight":"flow-rndactor-3","label":"Orchestrator → R2 (PUT new snapshot)","packet":true,"from":"rndactor-1","to":"rndactor-3"},
+          {"highlight":"flow-rndactor-3","label":"Orchestrator → R2 (GET previous snapshot)","packet":true,"from":"rndactor-1","to":"rndactor-3"},
+          {"highlight":"flow-rndactor-1","label":"Orchestrator → diff library (createPatch builds the diff)"},
+          {"highlight":"flow-rndactor-4","label":"Orchestrator → AI Gateway → OpenRouter (POST chat completion)","packet":true,"from":"rndactor-1","to":"rndactor-4"},
+          {"highlight":"flow-rndactor-1","label":"OpenRouter → Orchestrator (summary text returns)","packet":true,"from":"rndactor-4","to":"rndactor-1"},
+          {"highlight":"flow-rndactor-1","label":"Orchestrator → SQLite (INSERT change_event row)"}
+        ]'>
+          <div class="flow-actors">
+            <div class="flow-actor" id="flow-rndactor-1">
+              <div class="flow-rndactor-icon">🎬</div>
+              <span>Orchestrator</span>
+            </div>
+            <div class="flow-actor" id="flow-rndactor-2">
+              <div class="flow-rndactor-icon">🌐</div>
+              <span>Browser Run</span>
+            </div>
+            <div class="flow-actor" id="flow-rndactor-3">
+              <div class="flow-rndactor-icon">📦</div>
+              <span>R2</span>
+            </div>
+            <div class="flow-actor" id="flow-rndactor-4">
+              <div class="flow-rndactor-icon">🤖</div>
+              <span>AI Gateway</span>
+            </div>
+          </div>
+
+          <div class="flow-packet" id="flow-packet"></div>
+
+          <div class="flow-step-label" id="flow-label">Click "Next Step" to send the first packet.</div>
+
+          <div class="flow-controls">
+            <button class="btn flow-next-btn">Next Step</button>
+            <button class="btn flow-reset-btn">Restart</button>
+            <span class="flow-progress"></span>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 8 — Quiz: scenario + tracing
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Check your intuition</h2>
+
+        <p>Two questions to make sure the fan-out and the short-circuit clicked. Take your time — they're more useful if you actually pause.</p>
+
+        <div class="quiz-container" id="quiz-module3">
+
+          <div class="quiz-question-block"
+               data-correct="option-c"
+               data-explanation-right="Exactly. Promise.all(urls.map(scrapeOne)) starts every scrape immediately — there's no concurrency limit in the code. A real production system would probably add one (using something like p-limit) to avoid hammering Browser Run, but as written, it fires all 50 in parallel."
+               data-explanation-wrong="Not quite — re-read Snippet B. The line is Promise.all(urls.map(scrapeOne)). map() builds the list of pending scrapes; Promise.all kicks them all off at once. There is no batching, no concurrency limit, and no 'one at a time' anywhere in the code.">
+            <div class="scenario-block">
+              <div class="scenario-context">
+                <span class="scenario-label">Scenario</span>
+                <p>You have 50 URLs on the watchlist. The cron fires. <strong>How many Browser Run requests get sent before the first one returns?</strong></p>
+              </div>
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>1 — they go one at a time, sequentially</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>10 — there's a configurable concurrency cap somewhere</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>All 50 — Promise.all fires them all simultaneously</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Depends on server load — Cloudflare auto-throttles</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-question-block"
+               data-correct="option-b"
+               data-explanation-right="Right. The short-circuit is the cost-saving insight: we pay for the cheap stuff (Browser Run, the SHA-256, the R2 write) every time, but the expensive stuff (loading the previous snapshot, building the diff, calling the LLM, inserting a change_event) only when content actually changed. That's why scraping 50 unchanged pages costs almost nothing."
+               data-explanation-wrong="Not quite. Re-read scrapeOne carefully — notice the order. The Browser Run call and the R2 PUT of the new snapshot happen BEFORE the hash check. The early return only skips the work that comes AFTER it: loading the previous snapshot, the diff, the LLM, and the INSERT into change_events.">
+            <div class="scenario-block">
+              <div class="scenario-context">
+                <span class="scenario-label">Tracing</span>
+                <p>Inside <code>scrapeOne</code>, today's SHA-256 hash matches <code>watched.last_hash</code> — meaning the page is unchanged. <strong>Which of these get skipped?</strong></p>
+              </div>
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>The Browser Run call</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Loading the previous snapshot, building the diff, the LLM call, and the change_event INSERT</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>The whole round — nothing else runs</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Nothing — every URL pays for every step, every time</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module3')">Check Answers</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module3')">Try Again</button>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 9 — Recap + Module 4 teaser
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Two doors, one foreman</h2>
+
+        <div class="icon-rows">
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-2)">🚪</div>
+            <div>
+              <strong>Front door (Module 1)</strong>
+              <p>Request comes in. Worker calls Orchestrator. Returns 201. Done in milliseconds. One conversation, one response.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-1)">⏰</div>
+            <div>
+              <strong>Back door (this module)</strong>
+              <p>Cron fires. Worker calls Orchestrator. Orchestrator fans out to every URL at once, hashes, conditionally diffs and summarises, writes events, returns aggregate stats.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-3)">💡</div>
+            <div>
+              <strong>Why this matters when you talk to AI</strong>
+              <p>When you ask AI to "make this faster," 80% of the time the real answer is "stop doing it in the request path; move it to a cron or queue." If you can't tell which mode you're in, you can't tell AI to fix it.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">🔭</div>
+          <div class="callout-content">
+            <strong class="callout-title">Coming up in Module 4</strong>
+            <p>We just leaned <em>hard</em> on Browser Run and the AI Gateway — but treated them like magic boxes that "just return markdown" or "just summarise a diff." Time to open those black boxes. What's actually happening outside Cloudflare? Rate limits, free-tier quirks, the failure modes you can't control. <strong>Module 4: Talking to the Outside World.</strong></p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</section>

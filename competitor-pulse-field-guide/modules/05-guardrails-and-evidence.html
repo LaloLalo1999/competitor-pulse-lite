@@ -1,0 +1,110 @@
+<section class="module" id="module-5">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">05</span>
+      <h1 class="module-title">Guardrails Keep the Demo Honest</h1>
+      <p class="module-subtitle">Monitoring competitors means touching the public internet, so the code needs boundaries before it reaches for a browser or a token.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">Auth is a badge check</h2>
+      <p>The protected API routes require an <span class="term" data-definition="An auth token is a secret value sent with a request to prove the caller is allowed to use protected endpoints.">auth token</span>. The dashboard stores it in the browser, then sends it as the X-Auth-Token header.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">async</span> <span class="code-keyword">function</span> <span class="code-function">requireAuth</span>(c: Context&lt;{ Bindings: Env }&gt;, next: Next) {</span>
+<span class="code-line">  <span class="code-keyword">const</span> expected = c.env.DEMO_TOKEN;</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">if</span> (!expected) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"DEMO_TOKEN secret is not configured"</span> }, <span class="code-number">500</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">const</span> token = c.req.<span class="code-function">header</span>(<span class="code-string">"X-Auth-Token"</span>) ?? <span class="code-string">""</span>;</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!<span class="code-function">constantTimeEqual</span>(token, expected)) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ error: <span class="code-string">"unauthorized"</span> }, token ? <span class="code-number">403</span> : <span class="code-number">401</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">await</span> <span class="code-function">next</span>();</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Every protected route passes through this guard.</p>
+            <p class="tl">Read the expected secret from Worker environment variables.</p>
+            <p class="tl">Fail loudly if the backend was deployed without the secret.</p>
+            <p class="tl">Read the token sent by the dashboard.</p>
+            <p class="tl">Reject missing or wrong tokens with the right HTTP status.</p>
+            <p class="tl">Only continue to the real API handler after the badge check passes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">SSRF filtering is a locked front gate</h2>
+      <p><span class="term" data-definition="SSRF means Server-Side Request Forgery. It is when an attacker tricks your server into calling internal or dangerous addresses.">SSRF</span> matters here because the Worker asks a browser service to visit URLs. The filter rejects private targets before they become scrape jobs.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">if</span> (parsed.protocol !== <span class="code-string">"https:"</span>) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"https_required"</span> };</span>
+<span class="code-line">}</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">const</span> host = parsed.hostname.<span class="code-function">toLowerCase</span>();</span>
+<span class="code-line"><span class="code-keyword">if</span> (BLOCKED_HOSTS.<span class="code-function">has</span>(host)) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"blocked_host"</span> };</span>
+<span class="code-line">}</span>
+<span class="code-line"> </span>
+<span class="code-line"><span class="code-keyword">if</span> (host.<span class="code-function">endsWith</span>(<span class="code-string">".local"</span>) || host.<span class="code-function">endsWith</span>(<span class="code-string">".internal"</span>)) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> { ok: <span class="code-keyword">false</span>, reason: <span class="code-string">"private_suffix"</span> };</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Accept HTTPS pages only.</p>
+            <p class="tl">If the URL is not HTTPS, reject it with a clear reason.</p>
+            <p class="tl">Normalize the host so checks are consistent.</p>
+            <p class="tl">Block known sensitive hostnames.</p>
+            <p class="tl">Reject internal naming patterns that should never be scraped.</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-warning animate-in">
+        <div class="callout-icon">!</div>
+        <div class="callout-content">
+          <strong class="callout-title">AI steering phrase</strong>
+          <p>Do not say "add validation" vaguely. Say "enforce SSRF protections server-side before any Browser Run request is made."</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Evidence is separate from summaries</h2>
+      <p>The dashboard can show R2 keys and diffs even if the model summary fails. That separation keeps the demo explainable instead of making AI output the only source of truth.</p>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-1)">SEC</div><h4 class="pattern-title">Token gate</h4><p class="pattern-desc">Protected routes require X-Auth-Token.</p></div>
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-2)">URL</div><h4 class="pattern-title">Target gate</h4><p class="pattern-desc">URLs must be safe before scraping.</p></div>
+        <div class="pattern-card animate-in"><div class="pattern-icon" style="background: var(--color-actor-4)">R2</div><h4 class="pattern-title">Evidence trail</h4><p class="pattern-desc">Snapshots are stored separately from AI summaries.</p></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Apply the guardrail rule</h2>
+      <div class="quiz-container" id="quiz-module5">
+        <div class="quiz-question-block" data-correct="option-c" data-explanation-right="Exactly. A backend guard protects the dangerous action even when someone bypasses the frontend." data-explanation-wrong="Not quite. User interface hints are useful, but security checks must protect the backend action itself.">
+          <h3 class="quiz-question">A teammate adds a frontend warning for localhost URLs. What is still required before shipping?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A prettier warning message.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A larger input field.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>A backend SSRF guard before scraping.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>

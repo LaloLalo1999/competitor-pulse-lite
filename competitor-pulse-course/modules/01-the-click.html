@@ -1,0 +1,403 @@
+<section class="module" id="module-1" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">01</span>
+      <h1 class="module-title">The Click Heard Around the Edge</h1>
+      <p class="module-subtitle">Trace a single button click from your browser to a SQLite row living inside Cloudflare.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ───────────── SCREEN 1: What is this app + opening hook ───────────── -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">First, what is CompetitorPulse Lite?</h2>
+
+        <p>It watches competitor websites — pricing pages, changelogs, careers pages — and tells you when anything changes. Every 30 minutes a <span class="term" data-definition="A cron is a scheduled job that runs automatically at fixed times, like a recurring calendar reminder for code. When you tell an AI 'run this every 30 minutes,' you're asking for a cron trigger.">cron</span> wakes up, scrapes each registered URL through a headless browser, hashes the page, compares it to last time, and — if anything changed — saves a snapshot and asks an AI to write a 3-bullet summary in Spanish.</p>
+
+        <div class="callout callout-info animate-in">
+          <div class="callout-icon">🧭</div>
+          <div class="callout-content">
+            <strong class="callout-title">What this module teaches</strong>
+            <p>The simplest user action in the app: clicking <em>Add URL</em>. We'll slow that one click down to a frame-by-frame replay so you see every checkpoint your data passes through.</p>
+          </div>
+        </div>
+
+        <h2 class="screen-heading" style="margin-top: var(--space-12)">The hook</h2>
+
+        <p>Imagine you paste <code>https://vercel.com/pricing</code> into CompetitorPulse Lite and click <strong>Add URL</strong>. The button briefly says "Adding…" and a new row pops up in the dashboard.</p>
+
+        <p>That took less than a second. In that second, your URL traveled from your browser, across the globe to one of Cloudflare's 300+ datacenters at the <span class="term" data-definition="The 'edge' is the network of small datacenters Cloudflare runs all over the world — code runs in the one closest to your user, not in one giant central server. Saying 'run this at the edge' tells an AI you want low-latency, geographically distributed compute.">edge</span>, got frisked by four different security checks, and was finally tucked into a tiny SQLite file that lives inside something called a <span class="term" data-definition="A Durable Object (DO) is a tiny stateful worker on Cloudflare — like a JavaScript object that lives permanently somewhere on the network, has its own memory and its own SQLite database, and is the single source of truth for whatever it manages.">Durable Object</span>.</p>
+
+        <p>Let's slow that down.</p>
+
+        <div class="callout callout-accent animate-in">
+          <div class="callout-icon">🛂</div>
+          <div class="callout-content">
+            <strong class="callout-title">The metaphor we'll use</strong>
+            <p>Think of your URL as a traveler at a border crossing. They show their passport (auth token), fill out customs forms (Zod validation), get checked against the no-go list (SSRF filter), and only then get welcomed into the country and registered with the single post office on the island (the Orchestrator). One traveler, one stamp, one entry in the ledger.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── SCREEN 2: The data flow animation ───────────── -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">One click, eight stops</h2>
+
+        <p>Here is the actual journey of your <code>POST /api/urls</code> request. Click <strong>Next Step</strong> to walk through each station — what it checks, what can reject you, and who hands you off next.</p>
+
+        <div class="flow-animation" data-steps='[
+          {"highlight":"flow-actor-1","label":"You click Add URL. The browser fires POST /api/urls with your URL and an X-Auth-Token header."},
+          {"highlight":"flow-actor-2","label":"Cloudflare edge accepts the connection. CORS middleware checks the Origin against the ALLOWED_ORIGINS list.","packet":true,"from":"actor-1","to":"actor-2"},
+          {"highlight":"flow-actor-3","label":"Worker router runs requireAuth — constant-time compare of your token vs the secret.","packet":true,"from":"actor-2","to":"actor-3"},
+          {"highlight":"flow-actor-4","label":"Zod validator: AddUrlSchema.safeParse checks url is an https URL under 2048 chars and label matches the allowed regex.","packet":true,"from":"actor-3","to":"actor-4"},
+          {"highlight":"flow-actor-5","label":"SSRF filter: isAllowedUrl rejects http://, private IPs, localhost, and cloud metadata hosts.","packet":true,"from":"actor-4","to":"actor-5"},
+          {"highlight":"flow-actor-6","label":"getAgentByName(env.Orchestrator, &quot;global&quot;) — find the one Durable Object that owns the watchlist.","packet":true,"from":"actor-5","to":"actor-6"},
+          {"highlight":"flow-actor-7","label":"Inside the DO: check the URL is not already in SQLite, mint a UUID, INSERT the new row.","packet":true,"from":"actor-6","to":"actor-7"},
+          {"highlight":"flow-actor-1","label":"Response travels back: 201 with { id, url, scraped_immediately: false }. The dashboard refreshes.","packet":true,"from":"actor-7","to":"actor-1"}
+        ]'>
+          <div class="flow-actors">
+            <div class="flow-actor" id="flow-actor-1">
+              <div class="flow-actor-icon" style="background: var(--color-actor-1)">🖱️</div>
+              <span>Browser</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-2">
+              <div class="flow-actor-icon" style="background: var(--color-actor-2)">🌐</div>
+              <span>Edge / CORS</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-3">
+              <div class="flow-actor-icon" style="background: var(--color-actor-3)">🔑</div>
+              <span>Auth</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-4">
+              <div class="flow-actor-icon" style="background: var(--color-actor-4)">✅</div>
+              <span>Zod</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-5">
+              <div class="flow-actor-icon" style="background: var(--color-actor-5)">🚫</div>
+              <span>SSRF Filter</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-6">
+              <div class="flow-actor-icon" style="background: var(--color-actor-1)">📮</div>
+              <span>Orchestrator DO</span>
+            </div>
+            <div class="flow-actor" id="flow-actor-7">
+              <div class="flow-actor-icon" style="background: var(--color-actor-3)">🗄️</div>
+              <span>SQLite</span>
+            </div>
+          </div>
+
+          <div class="flow-packet" id="flow-packet"></div>
+
+          <div class="flow-step-label" id="flow-label">Click "Next Step" to begin the journey.</div>
+
+          <div class="flow-controls">
+            <button class="btn flow-next-btn">Next Step</button>
+            <button class="btn flow-reset-btn">Restart</button>
+            <span class="flow-progress"></span>
+          </div>
+        </div>
+
+        <div class="callout callout-accent animate-in">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Key insight: it's a chain of tiny specialists</strong>
+            <p>A modern serverless app is not "one server somewhere." It's a chain of single-purpose functions at the edge — each does one job and hands off. Knowing <em>which station</em> rejects you is the difference between "it doesn't work" and "the auth check is rejecting my token because the header name is wrong."</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── SCREEN 3: The group chat (humanized version) ───────────── -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">If the components could text each other</h2>
+
+        <p>Same eight steps, but as a group chat. Watch the Worker talk to you, then forward to the Orchestrator, then get back to you with an answer.</p>
+
+        <div class="chat-window" id="chat-module1">
+          <div class="chat-messages">
+
+            <div class="chat-message" data-msg="0" data-sender="you" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">You</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">You (browser)</span>
+                <p>Hey, add <code>https://vercel.com/pricing</code> to the watchlist. Token: <code>x7f3…</code></p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="1" data-sender="worker" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">W</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Worker</span>
+                <p>Token checks out ✓. Origin allowed. Validating the body shape now…</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="2" data-sender="worker" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">W</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Worker → Orchestrator</span>
+                <p>New URL for the watchlist. https only, public host, label is clean. Got room?</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="3" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-3)">O</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-3)">Orchestrator (DO)</span>
+                <p>Never seen this URL. Logged it as <code>b8c2…</code>. Status: active. Cron will pick it up.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="4" data-sender="worker" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">W</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">Worker → You</span>
+                <p>Added. ID <code>b8c2…</code>. Next scrape: cron in &lt;30 min. Status 201.</p>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="chat-typing" style="display:none">
+            <div class="chat-avatar">?</div>
+            <div class="chat-typing-dots">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+
+          <div class="chat-controls">
+            <button class="btn chat-next-btn">Next Message</button>
+            <button class="btn chat-all-btn">Play All</button>
+            <button class="btn chat-reset-btn">Replay</button>
+            <span class="chat-progress"></span>
+          </div>
+        </div>
+
+        <div class="icon-rows" style="margin-top: var(--space-8)">
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-2)">W</div>
+            <div>
+              <strong>The Worker</strong>
+              <p>The router. Stateless — boots fresh on every request. Handles auth, validation, and dispatches to the right Durable Object.</p>
+            </div>
+          </div>
+          <div class="icon-row">
+            <div class="icon-circle" style="background: var(--color-actor-3)">O</div>
+            <div>
+              <strong>The Orchestrator</strong>
+              <p>A <span class="term" data-definition="A singleton is a pattern where there is exactly ONE instance of something for the whole system — like the one official clock in a train station. When you ask an AI for 'a singleton,' you're asking for code that ensures only one copy exists.">singleton</span> Durable Object named <code>"global"</code>. Has its own SQLite. Owns the entire watchlist as the single source of truth.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── SCREEN 4: Code ↔ English — the route handler + the INSERT ───────────── -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The actual code, in plain English</h2>
+
+        <p>The chat was a metaphor. Now here is the real source. Two snippets — the route handler that runs in the Worker, and the SQL INSERT that runs inside the Orchestrator's SQLite.</p>
+
+        <h3 style="font-family: var(--font-display); font-size: var(--text-xl); margin-top: var(--space-8); color: var(--color-text)">1. The route handler (<code>src/index.ts</code>)</h3>
+        <p>This is what runs when your POST hits the Worker. It defines the shape your data must have, validates it, runs the <span class="term" data-definition="SSRF — Server-Side Request Forgery — is an attack where someone tricks the server into fetching a URL it shouldn't, like an internal admin panel or cloud metadata service. The SSRF filter rejects URLs that point to private or dangerous hosts.">SSRF</span> filter, and hands off to the Durable Object.</p>
+
+        <div class="translation-block animate-in">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/index.ts</span>
+<pre><code><span class="code-line"><span class="code-keyword">const</span> AddUrlSchema = <span class="code-function">z</span>.<span class="code-function">object</span>({</span>
+<span class="code-line">  <span class="code-property">url</span>: <span class="code-function">z</span>.<span class="code-function">string</span>().<span class="code-function">url</span>().<span class="code-function">max</span>(<span class="code-number">2048</span>),</span>
+<span class="code-line">  <span class="code-property">label</span>: <span class="code-function">z</span></span>
+<span class="code-line">    .<span class="code-function">string</span>()</span>
+<span class="code-line">    .<span class="code-function">trim</span>()</span>
+<span class="code-line">    .<span class="code-function">max</span>(<span class="code-number">80</span>)</span>
+<span class="code-line">    .<span class="code-function">regex</span>(<span class="code-string">/^[\w\s\-.,&amp;()]+$/u</span>)</span>
+<span class="code-line">    .<span class="code-function">optional</span>()</span>
+<span class="code-line">});</span>
+<span class="code-line"></span>
+<span class="code-line">app.<span class="code-function">post</span>(<span class="code-string">"/api/urls"</span>, <span class="code-keyword">async</span> (c) =&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> body = <span class="code-keyword">await</span> c.req.<span class="code-function">json</span>().<span class="code-function">catch</span>(() =&gt; <span class="code-keyword">null</span>);</span>
+<span class="code-line">  <span class="code-keyword">const</span> parsed = AddUrlSchema.<span class="code-function">safeParse</span>(body);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!parsed.success) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"invalid_body"</span>, <span class="code-property">issues</span>: parsed.error.<span class="code-function">flatten</span>().fieldErrors }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line">  <span class="code-keyword">const</span> urlCheck = <span class="code-function">isAllowedUrl</span>(parsed.data.url);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!urlCheck.ok) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"URL not allowed"</span>, <span class="code-property">reason</span>: urlCheck.reason }, <span class="code-number">400</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line">  <span class="code-keyword">const</span> orchestrator = <span class="code-keyword">await</span> <span class="code-function">getOrchestrator</span>(c.env);</span>
+<span class="code-line">  <span class="code-keyword">const</span> result = <span class="code-keyword">await</span> orchestrator.<span class="code-function">addUrl</span>(parsed.data);</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Define the rules for what a valid "add URL" request looks like, using <span class="term" data-definition="Zod is a TypeScript library for describing the shape your data must have. You give it a schema and it tells you yes/no whether incoming data matches — like a customs form that gets rejected if a field is missing.">Zod</span> (a schema validator).</p>
+              <p class="tl"><strong>url</strong> must be a real URL string, no longer than 2048 characters.</p>
+              <p class="tl"><strong>label</strong> is optional, max 80 chars, trimmed of whitespace, and only allows letters/numbers/spaces and a few safe punctuation marks. This blocks weird characters that could be used in attacks.</p>
+              <p class="tl">When a POST arrives at <code>/api/urls</code>, run this handler.</p>
+              <p class="tl">Try to read the request body as JSON. If it's malformed, set <code>body</code> to null instead of crashing.</p>
+              <p class="tl"><strong>safeParse</strong> validates the body without throwing — it returns <code>{ success, data }</code> or <code>{ success: false, error }</code>. Safer than the regular <code>.parse()</code> which would throw.</p>
+              <p class="tl">If validation failed, return a 400 with a list of which fields are wrong. The frontend can show these to the user.</p>
+              <p class="tl">Run the SSRF check: is this URL actually safe to fetch? (Not <code>http://</code>, not <code>localhost</code>, not <code>10.x.x.x</code>, not cloud metadata IPs.)</p>
+              <p class="tl">If the URL is dangerous, return 400 with the reason — like <code>"https_required"</code> or <code>"private_ip"</code>.</p>
+              <p class="tl">Get a handle to the one Orchestrator Durable Object (we'll see this function in a second).</p>
+              <p class="tl">Call <code>addUrl</code> on it — a method that runs <em>inside</em> the DO, with access to its private SQLite.</p>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="font-family: var(--font-display); font-size: var(--text-xl); margin-top: var(--space-12); color: var(--color-text)">2. The INSERT (<code>src/orchestrator.ts</code>)</h3>
+        <p>This runs <em>inside</em> the Durable Object. It checks for duplicates, mints a fresh <span class="term" data-definition="A UUID (Universally Unique Identifier) is a random 128-bit ID — long enough that two computers generating one independently will essentially never collide. When you ask an AI for 'a unique id,' randomUUID() is the standard answer.">UUID</span>, and writes a row.</p>
+
+        <div class="translation-block animate-in">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+<pre><code><span class="code-line"><span class="code-keyword">async</span> <span class="code-function">addUrl</span>(input: { url: <span class="code-keyword">string</span>; label?: <span class="code-keyword">string</span> | <span class="code-keyword">null</span> }): <span class="code-function">Promise</span>&lt;</span>
+<span class="code-line">  | { ok: <span class="code-keyword">true</span>; id: <span class="code-keyword">string</span>; url: <span class="code-keyword">string</span>; scraped_immediately: <span class="code-keyword">false</span> }</span>
+<span class="code-line">  | { ok: <span class="code-keyword">false</span>; error: <span class="code-string">"duplicate"</span>; existingId: <span class="code-keyword">string</span> }</span>
+<span class="code-line">&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> existing = <span class="code-keyword">this</span>.sql&lt;{ id: <span class="code-keyword">string</span> }&gt;<span class="code-string">`SELECT id FROM watched_urls WHERE url = ${input.url} LIMIT 1`</span>;</span>
+<span class="code-line">  <span class="code-keyword">if</span> (existing[<span class="code-number">0</span>]) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">error</span>: <span class="code-string">"duplicate"</span>, <span class="code-property">existingId</span>: existing[<span class="code-number">0</span>].id };</span>
+<span class="code-line">  }</span>
+<span class="code-line">  <span class="code-keyword">const</span> id = crypto.<span class="code-function">randomUUID</span>();</span>
+<span class="code-line">  <span class="code-keyword">const</span> now = <span class="code-function">Date</span>.<span class="code-function">now</span>();</span>
+<span class="code-line">  <span class="code-keyword">const</span> label = input.label?.<span class="code-function">trim</span>() || <span class="code-keyword">null</span>;</span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql<span class="code-string">`</span></span>
+<span class="code-line"><span class="code-string">    INSERT INTO watched_urls (id, url, label, created_at, status)</span></span>
+<span class="code-line"><span class="code-string">    VALUES (${id}, ${input.url}, ${label}, ${now}, 'active')</span></span>
+<span class="code-line"><span class="code-string">  `</span>;</span>
+<span class="code-line">  <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">true</span>, id, <span class="code-property">url</span>: input.url, <span class="code-property">scraped_immediately</span>: <span class="code-keyword">false</span> };</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Define <code>addUrl</code>: an async method that accepts a url and an optional label.</p>
+              <p class="tl">It returns either a success object with the new id and url…</p>
+              <p class="tl">…or a failure object saying "this URL is a duplicate" plus the existing id.</p>
+              <p class="tl">First, look in our SQLite table to see if this URL is already being watched.</p>
+              <p class="tl">The <code>${input.url}</code> inside the backtick-tagged template is <span class="term" data-definition="Parameter binding sends the SQL command and the user's data to the database as SEPARATE things, so the data can never be misread as SQL. It's the standard defense against SQL injection — like sealing a letter in an envelope instead of writing 'PS also delete my account' at the bottom.">parameter binding</span> — the value is sent separately from the SQL string, so an attacker can't sneak in extra commands (no SQL injection).</p>
+              <p class="tl">If we found one, return early with a duplicate error so the user sees a clear message.</p>
+              <p class="tl">Generate a fresh random 128-bit ID — <code>crypto.randomUUID()</code> is built into the Workers runtime. No npm install needed.</p>
+              <p class="tl">Capture "now" as a millisecond timestamp for the <code>created_at</code> column.</p>
+              <p class="tl">Trim the label one more time and fall back to <code>null</code> if it's empty.</p>
+              <p class="tl">Run the actual INSERT. Note: every <code>${…}</code> is again parameter-bound — safe by construction.</p>
+              <p class="tl">Return success. <code>scraped_immediately: false</code> tells the frontend "no snapshot yet — wait for the next cron."</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent animate-in">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Why the backtick-sql is a big deal</strong>
+            <p>The <code>this.sql`SELECT … WHERE url = ${input.url}`</code> syntax looks like ordinary string interpolation, but it isn't — the Durable Objects runtime treats every <code>${…}</code> as a parameter, not as text. That single design choice removes an entire category of bugs (SQL injection) by default. You get safety for free, with the readability of a template literal.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── SCREEN 5: The singleton lookup + quiz ───────────── -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">One more piece: how does the Worker find the right DO?</h2>
+
+        <p>The Worker is stateless — it boots fresh for every request. So how does it always end up at the <em>same</em> Orchestrator with the <em>same</em> SQLite database? Three lines:</p>
+
+        <div class="translation-block animate-in">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/index.ts (lines 226-228)</span>
+<pre><code><span class="code-line"><span class="code-keyword">function</span> <span class="code-function">getOrchestrator</span>(env: Env) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> <span class="code-function">getAgentByName</span>&lt;Env, OrchestratorAgent&gt;(env.Orchestrator, <span class="code-string">"global"</span>);</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">A tiny helper that hides one detail: <em>which</em> Durable Object we want.</p>
+              <p class="tl"><code>getAgentByName(env.Orchestrator, "global")</code> says "give me the Orchestrator named <code>global</code> — create it once if it doesn't exist, and from now on always give me that same one." The string <code>"global"</code> is the singleton's name.</p>
+              <p class="tl">End of function — every route handler just calls <code>getOrchestrator(c.env)</code> and gets the one true Orchestrator back.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info animate-in">
+          <div class="callout-icon">🏛️</div>
+          <div class="callout-content">
+            <strong class="callout-title">Why a singleton?</strong>
+            <p>Because the watchlist is shared state — everyone's "add URL" and every cron tick must see the same list. By routing every request to one DO named <code>"global"</code>, the app gets database-like consistency without actually running a separate database.</p>
+          </div>
+        </div>
+
+        <h2 class="screen-heading" style="margin-top: var(--space-12)">Quiz: where did the rejection happen?</h2>
+        <p>Two scenarios. Both test the same skill: knowing <em>which station</em> handles which kind of check.</p>
+
+        <div class="quiz-container" id="quiz-module1">
+
+          <div class="quiz-question-block"
+               data-correct="c"
+               data-explanation-right="Exactly. isAllowedUrl is the SSRF filter — it runs AFTER Zod has confirmed the body is well-shaped but BEFORE the Orchestrator is ever called. It rejects http://, private IPs, localhost, and cloud metadata hosts. 'https_required' is one of its specific reason codes."
+               data-explanation-wrong="Not quite. CORS only checks the request's Origin header (not the URL inside the body). Auth only checks your X-Auth-Token. And the Durable Object never even gets called when the SSRF filter rejects you — the Worker returns 400 before that. The reason 'https_required' is the SSRF filter's signature.">
+            <h3 class="quiz-question">You add a new URL and get back <code>{ error: 'URL not allowed', reason: 'https_required' }</code>. Which station rejected it?</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(a) The CORS middleware at the edge</span>
+              </button>
+              <button class="quiz-option" data-value="b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(b) The auth middleware (requireAuth)</span>
+              </button>
+              <button class="quiz-option" data-value="c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(c) The SSRF filter — isAllowedUrl</span>
+              </button>
+              <button class="quiz-option" data-value="d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(d) The Orchestrator's duplicate check</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-question-block"
+               data-correct="b"
+               data-explanation-right="Right. getAgentByName(env.Orchestrator, 'global') is the singleton pattern. The literal string 'global' is the DO's name — every request uses the same name, so every request lands on the same Orchestrator with the same SQLite. State stays consistent without a separate database."
+               data-explanation-wrong="Not quite. It's not creating a new DO per request — that would be expensive and break consistency. It's also not searching a database — env.Orchestrator is a parameter binding from wrangler.jsonc, not a database. And 'global' is just the chosen name string, not a config key. The point is: same name → same Durable Object, every time.">
+            <h3 class="quiz-question">What is <code>getAgentByName(env.Orchestrator, 'global')</code> doing?</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(a) Creating a brand new Durable Object on every request</span>
+              </button>
+              <button class="quiz-option" data-value="b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(b) Getting (or creating once) the single Orchestrator DO whose name is the literal string "global"</span>
+              </button>
+              <button class="quiz-option" data-value="c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(c) Searching a database for an agent record whose name field equals "global"</span>
+              </button>
+              <button class="quiz-option" data-value="d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>(d) Loading a config value called "global" from a JSON file</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module1')">Check Answers</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module1')">Try Again</button>
+        </div>
+
+        <div class="callout callout-info animate-in" style="margin-top: var(--space-12)">
+          <div class="callout-icon">➡️</div>
+          <div class="callout-content">
+            <strong class="callout-title">Next up — Module 2: Cast of Characters</strong>
+            <p>We just met the Worker and the Orchestrator — but there's a whole cast hiding behind the scrape round: Browser Run, the hash comparator, R2, the AI Gateway, OpenRouter. Next, we line them up. (Note: <span class="term" data-definition="CORS — Cross-Origin Resource Sharing — is the browser rule that decides which websites are allowed to call your API. The 'CORS middleware' here checks the request's Origin header against an allowlist before the request gets through.">CORS</span> is covered as a sidebar in a later module — for now, just know it ran first.)</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</section>

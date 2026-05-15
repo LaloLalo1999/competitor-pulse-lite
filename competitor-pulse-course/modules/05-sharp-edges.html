@@ -1,0 +1,526 @@
+<section class="module" id="module-5" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">05</span>
+      <h1 class="module-title">Sharp Edges of the Edge</h1>
+      <p class="module-subtitle">A locksmith's workbench. From the street the door looks plain — but on the bench you can see the pins, the magnets, the tiny scales. Five small tricks that turn a hobby project into a production system.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ============================================================
+           SCREEN 1 — Callback to Module 4, hero framing
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Where Module 4 left off</h2>
+
+        <p>In <strong>Module 4</strong> we saw where money and risk live: the <em>external calls</em>. Scrape a URL, call an LLM, write to R2. Every one of those is a knife — useful, but sharp.</p>
+
+        <p>This module is the workbench. Five small defenses, each one a single trick, each one the difference between <em>"it works"</em> and <em>"it doesn't get pwned at 3am."</em></p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🔧</div>
+          <div class="callout-content">
+            <strong class="callout-title">"Production-grade" isn't more code</strong>
+            <p>It's <em>better-placed</em> code. A single line can cut your LLM bill by 90%. A 50-line file is the difference between a feature and a backdoor. When AI writes code, it's usually correct on the happy path and silent on the edges — knowing what the edges <em>are</em> is the skill.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 2 — Five pattern cards (the tour)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The five tricks on the bench</h2>
+
+        <p>Each card is a real defense in this codebase. Read the "AI usually forgets to" line — that's the follow-up question to ask your AI assistant on every project.</p>
+
+        <div class="pattern-cards">
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">⚖️</div>
+            <h4 class="pattern-title">SHA-256 short-circuit</h4>
+            <p class="pattern-desc"><strong>What:</strong> hash the page first, only diff + call LLM if the <span class="term" data-definition="A cryptographic hash (or fingerprint) is a fixed-length string — like '3b1c…d9f0' — calculated from any input. Same input always produces the same fingerprint; even a one-character change produces a completely different one. SHA-256 is the algorithm used here. When talking to AI, you'd say 'fingerprint the content with SHA-256 and only re-process when it changes.'">fingerprint</span> changed.<br><strong>Why:</strong> skips the expensive work when content is identical.<br><strong>AI usually forgets to:</strong> write the LLM call unconditionally.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">🧲</div>
+            <h4 class="pattern-title">SSRF allow-list</h4>
+            <p class="pattern-desc"><strong>What:</strong> block private IPs and <span class="term" data-definition="A metadata endpoint is a special internal URL that cloud providers (AWS, GCP, Azure) expose only to their own VMs — usually at 169.254.169.254. It returns secrets, IAM tokens, and instance config. If your server can be tricked into fetching it, those secrets leak. Always block it in any HTTP fetcher.">metadata endpoints</span>.<br><strong>Why:</strong> otherwise your server scrapes its own cloud's internals.<br><strong>AI usually forgets to:</strong> validate the URL before fetching it.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+            <div class="pattern-icon" style="background: var(--color-actor-3)">🔐</div>
+            <h4 class="pattern-title">Constant-time compare</h4>
+            <p class="pattern-desc"><strong>What:</strong> XOR every byte, never return early.<br><strong>Why:</strong> an attacker can't infer the secret from response timing.<br><strong>AI usually forgets to:</strong> avoid <code>if (a === b)</code> — which leaks the byte position.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-4)">
+            <div class="pattern-icon" style="background: var(--color-actor-4)">📁</div>
+            <h4 class="pattern-title">R2 key validation</h4>
+            <p class="pattern-desc"><strong>What:</strong> reject <code>..</code>, <code>//</code>, and control chars before fetching.<br><strong>Why:</strong> stops <span class="term" data-definition="Path traversal is an attack where a user-supplied path like '../../etc/passwd' tricks the server into reading files outside the intended folder. The fix is to validate the path before using it — reject any input that contains '..' or starts outside an expected prefix. When talking to AI, you'd say 'validate this path against traversal — reject .. and absolute paths.'">path traversal</span> reads of arbitrary keys.<br><strong>AI usually forgets to:</strong> distrust user-supplied paths.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-5)">
+            <div class="pattern-icon" style="background: var(--color-actor-5)">👤</div>
+            <h4 class="pattern-title">Singleton DO</h4>
+            <p class="pattern-desc"><strong>What:</strong> always look up the Durable Object by the same name (<code>"global"</code>).<br><strong>Why:</strong> single writer, no locks, no race conditions.<br><strong>AI usually forgets to:</strong> propose Postgres + Redis for state that fits in one DO.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 3 — Edge 1: SHA-256 short-circuit
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Edge 1 — Weigh the key before you turn it</h2>
+
+        <p>Before we run a diff or call the LLM, we hash the markdown. If the hash matches what we saw last time, the page hasn't changed — skip everything else.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">const</span> markdown = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.<span class="code-function">fetchMarkdown</span>(watched.url);</span>
+<span class="code-line"><span class="code-keyword">const</span> now = Date.<span class="code-function">now</span>();</span>
+<span class="code-line"><span class="code-keyword">const</span> hash = <span class="code-keyword">await</span> <span class="code-function">sha256</span>(markdown);</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-keyword">if</span> (watched.last_hash === hash) {</span>
+<span class="code-line">  <span class="code-keyword">this</span>.sql`UPDATE watched_urls SET last_scraped_at = ${'${now}'} WHERE id = ${'${watched.id}'}`;</span>
+<span class="code-line">  <span class="code-keyword">return</span> { <span class="code-property">status</span>: <span class="code-string">"unchanged"</span> };</span>
+<span class="code-line">}</span>
+<span class="code-line"><span class="code-comment">// …diff + LLM only run here…</span></span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Pull the page text we just scraped.</p>
+              <p class="tl">Take a fingerprint of it — a short string that uniquely identifies this exact content.</p>
+              <p class="tl">If the fingerprint matches what we saw last time, the page hasn't changed at all. Just bump the "last scraped" timestamp and bail out.</p>
+              <p class="tl">Everything below — the diff, the LLM call, the cost — only runs when the fingerprint is different.</p>
+            </div>
+          </div>
+        </div>
+
+        <p>And the <code>sha256</code> helper itself — Cloudflare Workers ship with the Web Crypto API built in, so this is six lines.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — sha256 helper</span>
+            <pre><code><span class="code-line"><span class="code-keyword">async function</span> <span class="code-function">sha256</span>(value: <span class="code-keyword">string</span>): <span class="code-function">Promise</span>&lt;<span class="code-keyword">string</span>&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> bytes = <span class="code-keyword">new</span> <span class="code-function">TextEncoder</span>().<span class="code-function">encode</span>(value);</span>
+<span class="code-line">  <span class="code-keyword">const</span> digest = <span class="code-keyword">await</span> crypto.subtle.<span class="code-function">digest</span>(<span class="code-string">"SHA-256"</span>, bytes);</span>
+<span class="code-line">  <span class="code-keyword">return</span> [...<span class="code-keyword">new</span> <span class="code-function">Uint8Array</span>(digest)].<span class="code-function">map</span>((byte) =&gt; byte.<span class="code-function">toString</span>(<span class="code-number">16</span>).<span class="code-function">padStart</span>(<span class="code-number">2</span>, <span class="code-string">"0"</span>)).<span class="code-function">join</span>(<span class="code-string">""</span>);</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Turn the string into raw bytes (so the hashing function can read it).</p>
+              <p class="tl">Run the SHA-256 algorithm. Cloudflare provides this for free — no library, no setup.</p>
+              <p class="tl">Convert the binary result into a hex string like <code>3b1c…d9f0</code> that we can store in the database.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">💰</div>
+          <div class="callout-content">
+            <strong class="callout-title">One <span class="term" data-definition="In security and performance code, a 'short-circuit' is an early exit from an expensive operation when a cheap check tells you it's not needed. Here, the cheap check is comparing two hashes; the expensive operation is diffing the page and calling an LLM. When talking to AI, you'd say 'short-circuit the LLM call when the hash hasn't changed.'">short-circuit</span>, 90% of the bill gone</strong>
+            <p>Most pages don't change between scrapes. Without this <code>if</code>, every round runs a diff and an LLM call on every URL. With it, the LLM only runs on URLs that <em>actually changed</em>. Same code, same UX — a fraction of the cost.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 4 — Edge 2: SSRF filter
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Edge 2 — Magnet that detects a fake key</h2>
+
+        <p>Users submit URLs. Without filtering, a malicious user could submit <code>http://169.254.169.254/</code> — your cloud's internal <span class="term" data-definition="A metadata endpoint is a special internal URL (usually 169.254.169.254) that AWS, GCP and Azure expose only to their own VMs. It returns instance secrets and IAM credentials. Any fetcher that takes a user-supplied URL must block it.">metadata endpoint</span> — and your server happily fetches it. This entire file exists to stop that.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/ssrf-filter.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">import</span> { isIP } <span class="code-keyword">from</span> <span class="code-string">"node:net"</span>;</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-keyword">const</span> PRIVATE_RANGES_V4 = [</span>
+<span class="code-line">  /^10\./,</span>
+<span class="code-line">  /^192\.168\./,</span>
+<span class="code-line">  /^172\.(1[6-9]|2\d|3[0-1])\./,</span>
+<span class="code-line">  /^127\./,</span>
+<span class="code-line">  /^169\.254\./,</span>
+<span class="code-line">  /^100\.64\./</span>
+<span class="code-line">];</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-keyword">const</span> BLOCKED_HOSTS = <span class="code-keyword">new</span> <span class="code-function">Set</span>([</span>
+<span class="code-line">  <span class="code-string">"localhost"</span>,</span>
+<span class="code-line">  <span class="code-string">"metadata.google.internal"</span>,</span>
+<span class="code-line">  <span class="code-string">"metadata.azure.com"</span>,</span>
+<span class="code-line">  <span class="code-string">"169.254.169.254"</span></span>
+<span class="code-line">]);</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-keyword">export function</span> <span class="code-function">isAllowedUrl</span>(rawUrl: <span class="code-keyword">string</span>): { ok: <span class="code-keyword">true</span> } | { ok: <span class="code-keyword">false</span>; reason: <span class="code-keyword">string</span> } {</span>
+<span class="code-line">  <span class="code-keyword">let</span> parsed: URL;</span>
+<span class="code-line">  <span class="code-keyword">try</span> {</span>
+<span class="code-line">    parsed = <span class="code-keyword">new</span> <span class="code-function">URL</span>(rawUrl);</span>
+<span class="code-line">  } <span class="code-keyword">catch</span> {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"invalid_url"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (parsed.protocol !== <span class="code-string">"https:"</span>) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"https_required"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> host = parsed.hostname.<span class="code-function">toLowerCase</span>();</span>
+<span class="code-line">  <span class="code-keyword">if</span> (BLOCKED_HOSTS.<span class="code-function">has</span>(host)) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"blocked_host"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (host.<span class="code-function">endsWith</span>(<span class="code-string">".local"</span>) || host.<span class="code-function">endsWith</span>(<span class="code-string">".internal"</span>)) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"private_suffix"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (<span class="code-function">isIP</span>(host)) {</span>
+<span class="code-line">    <span class="code-keyword">if</span> (PRIVATE_RANGES_V4.<span class="code-function">some</span>((range) =&gt; range.<span class="code-function">test</span>(host))) {</span>
+<span class="code-line">      <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"private_ip"</span> };</span>
+<span class="code-line">    }</span>
+<span class="code-line"></span>
+<span class="code-line">    <span class="code-keyword">if</span> (host === <span class="code-string">"::1"</span> || host.<span class="code-function">startsWith</span>(<span class="code-string">"fc"</span>) || host.<span class="code-function">startsWith</span>(<span class="code-string">"fd"</span>) || host.<span class="code-function">startsWith</span>(<span class="code-string">"fe80"</span>)) {</span>
+<span class="code-line">      <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"private_ipv6"</span> };</span>
+<span class="code-line">    }</span>
+<span class="code-line"></span>
+<span class="code-line">    <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">false</span>, <span class="code-property">reason</span>: <span class="code-string">"ip_literal"</span> };</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> { <span class="code-property">ok</span>: <span class="code-keyword">true</span> };</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">A list of private IP ranges — addresses that should only ever live inside a private network (10.x, 192.168.x, etc.). The <code>169.254.x</code> one is especially nasty: it's the cloud metadata range.</p>
+              <p class="tl">A list of named hosts to block outright — including the metadata endpoints for AWS-style, Google, and Azure clouds.</p>
+              <p class="tl">The check function. First, parse the string as a URL. If that fails, reject it immediately.</p>
+              <p class="tl">Require <code>https:</code>. No HTTP, no <code>file://</code>, no <code>gopher://</code>.</p>
+              <p class="tl">Compare the hostname against the blocked-host set. Lowercased so attackers can't sneak through with <code>LOCALHOST</code>.</p>
+              <p class="tl">Block fake "internal" TLDs people sometimes use for intranet hosts.</p>
+              <p class="tl">If someone passed an IP literally, check it against the private ranges (both IPv4 and IPv6). When in doubt about an IP literal, reject it.</p>
+              <p class="tl">Survived every check — allow the fetch.</p>
+            </div>
+          </div>
+        </div>
+
+        <p>This is the only entry point for "URLs the user controls" — every scrape goes through it. It's the kind of file that looks defensive and paranoid right up until the day a pen-tester proves it saved you.</p>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 5 — Edge 3: Constant-time compare (Snippet C deep dive)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Edge 3 — The pin that resists picking</h2>
+
+        <p>Auth comparison is the most counter-intuitive defense in the whole codebase. The <em>obvious</em> code is broken. Here's the correct version.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/auth.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">function</span> <span class="code-function">constantTimeEqual</span>(a: <span class="code-keyword">string</span>, b: <span class="code-keyword">string</span>): <span class="code-keyword">boolean</span> {</span>
+<span class="code-line">  <span class="code-keyword">const</span> encoder = <span class="code-keyword">new</span> <span class="code-function">TextEncoder</span>();</span>
+<span class="code-line">  <span class="code-keyword">const</span> left = encoder.<span class="code-function">encode</span>(a);</span>
+<span class="code-line">  <span class="code-keyword">const</span> right = encoder.<span class="code-function">encode</span>(b);</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (left.length !== right.length) <span class="code-keyword">return</span> <span class="code-keyword">false</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">let</span> diff = <span class="code-number">0</span>;</span>
+<span class="code-line">  <span class="code-keyword">for</span> (<span class="code-keyword">let</span> i = <span class="code-number">0</span>; i &lt; left.length; i += <span class="code-number">1</span>) {</span>
+<span class="code-line">    diff |= left[i] ^ right[i];</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> diff === <span class="code-number">0</span>;</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Turn both strings into raw byte arrays so we can compare them numerically.</p>
+              <p class="tl">If the lengths differ, the strings can't be equal — and the length isn't a secret, so we're allowed to short-circuit here.</p>
+              <p class="tl">Set up an accumulator called <code>diff</code>, starting at zero. Loop over every byte, no matter what.</p>
+              <p class="tl"><code>^</code> is XOR — it returns zero when two bytes match, non-zero when they don't. <code>|=</code> OR-accumulates that into <code>diff</code>. If <em>any</em> byte differs, <code>diff</code> becomes non-zero and stays that way.</p>
+              <p class="tl">After the loop, <code>diff</code> is zero only if every byte matched. <strong>No early <code>return false</code>.</strong> Every comparison touches every byte.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">⏱️</div>
+          <div class="callout-content">
+            <strong class="callout-title">Why "no early return" is the whole point</strong>
+            <p>A normal <code>===</code> comparison <span class="term" data-definition="A timing attack is a side-channel attack where an attacker infers a secret by measuring how long the server takes to respond. If your code returns 'wrong' after 3ms when the first byte mismatches and after 4ms when the first byte matches, the attacker can guess the secret one byte at a time by trying values and timing the response. The defense is to make every comparison take the same amount of time, regardless of input.">short-circuits</span> on the first differing character. A response that takes 3.1ms means "first byte was wrong." 3.2ms means "first byte was right, second byte was wrong." An attacker with a stopwatch can guess the secret <em>one byte at a time</em>. The XOR loop always touches every byte — every response takes the same time.</p>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Aha! — when AI suggests <code>===</code> for a token</strong>
+            <p>When AI suggests <code>crypto.randomUUID()</code> for generating a token, that's fine — UUIDs are random and unguessable. But when AI suggests <code>if (token === expectedToken)</code> for <em>comparing</em> one, always push back. That's a timing-attack vulnerability, and a 10-line constant-time helper fixes it for life.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 6 — Spot-the-bug quiz on the === version
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Spot the bug</h2>
+
+        <p>Here's the version of the auth check you'll see in 90% of AI-generated codebases. What's wrong with it?</p>
+
+        <div class="quiz-container" id="quiz-module5-bug">
+          <div class="quiz-question-block"
+               data-correct="option-c"
+               data-explanation-right="Exactly. The === operator returns the moment it finds a mismatching byte, so a wrong-on-first-byte token returns in (say) 1.1ms and a right-on-the-first-three-bytes token returns in 1.4ms. That tiny timing difference lets an attacker brute-force the secret one byte at a time. The fix is the constantTimeEqual helper — always touch every byte."
+               data-explanation-wrong="Look at it from an attacker's perspective. The code is syntactically fine and the status codes are conventional. The problem isn't a bug in the happy path — it's a bug in how response latency leaks information about the secret.">
+            <h3 class="quiz-question">What's wrong with this code?</h3>
+
+            <div class="translation-block">
+              <div class="translation-code">
+                <span class="translation-label">SUSPECT</span>
+                <pre><code><span class="code-line"><span class="code-keyword">if</span> (token === expected) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> <span class="code-function">next</span>();</span>
+<span class="code-line">}</span>
+<span class="code-line"><span class="code-keyword">return</span> c.<span class="code-function">json</span>({ <span class="code-property">error</span>: <span class="code-string">"unauthorized"</span> }, <span class="code-number">401</span>);</span></code></pre>
+              </div>
+              <div class="translation-english">
+                <span class="translation-label">WHAT IT DOES</span>
+                <div class="translation-lines">
+                  <p class="tl">Compares the incoming token against the expected one with <code>===</code>.</p>
+                  <p class="tl">If they match, call the next handler. Otherwise, return 401.</p>
+                  <p class="tl">Looks fine. Is it?</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Missing <code>await</code> before <code>next()</code>.</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Wrong status code — should be 403, not 401.</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Vulnerable to a timing attack — <code>===</code> short-circuits and leaks the byte position.</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Should use <code>Buffer.compare</code> instead of <code>===</code>.</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5-bug')">Check Answer</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5-bug')">Try Again</button>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 7 — Edge 4: R2 key validation
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Edge 4 — The bouncer at the storage room door</h2>
+
+        <p>The snapshot endpoint takes a key as input and reads it from R2. Without validation, a user could ask for <code>../../secrets/api-keys.json</code> and the server would happily fetch it.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">private async</span> <span class="code-function">readSnapshot</span>(key: <span class="code-keyword">string</span>): <span class="code-function">Promise</span>&lt;<span class="code-keyword">string</span> | <span class="code-keyword">null</span>&gt; {</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!<span class="code-function">isSafeSnapshotKey</span>(key)) <span class="code-keyword">return</span> <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> object = <span class="code-keyword">await</span> <span class="code-keyword">this</span>.env.SNAPSHOTS.<span class="code-function">get</span>(key);</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!object) <span class="code-keyword">return</span> <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> object.<span class="code-function">text</span>();</span>
+<span class="code-line">}</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-keyword">function</span> <span class="code-function">isSafeSnapshotKey</span>(key: <span class="code-keyword">string</span>): <span class="code-keyword">boolean</span> {</span>
+<span class="code-line">  <span class="code-keyword">return</span> (</span>
+<span class="code-line">    key.length &gt; <span class="code-number">0</span> &amp;&amp;</span>
+<span class="code-line">    key.length &lt;= <span class="code-number">512</span> &amp;&amp;</span>
+<span class="code-line">    key.<span class="code-function">startsWith</span>(<span class="code-string">"snapshots/"</span>) &amp;&amp;</span>
+<span class="code-line">    !key.<span class="code-function">includes</span>(<span class="code-string">".."</span>) &amp;&amp;</span>
+<span class="code-line">    !key.<span class="code-function">includes</span>(<span class="code-string">"//"</span>) &amp;&amp;</span>
+<span class="code-line">    !/[ -]/u.<span class="code-function">test</span>(key)</span>
+<span class="code-line">  );</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Before touching R2, run the key through the safety check. If it fails, return <code>null</code> — pretend the snapshot doesn't exist. Don't even hint at <em>why</em>.</p>
+              <p class="tl">Only now do we actually fetch from R2.</p>
+              <p class="tl">The safety check: must be non-empty, capped at 512 chars, must start with the <code>snapshots/</code> prefix (no escaping into other folders), must not contain <code>..</code> (path traversal), must not contain <code>//</code> (URL trickery), must not contain control characters.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-warning">
+          <div class="callout-icon">🚫</div>
+          <div class="callout-content">
+            <strong class="callout-title">Order matters: validate <em>before</em> the network call</strong>
+            <p>It's tempting to "validate later" — fetch first, see what comes back, decide what to do. Wrong. Once the bytes leave your Worker for R2, you've already paid the cost and possibly exposed the attempt in logs. Validate at the door, refuse early, log nothing actionable to the caller.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 8 — Edge 5: Singleton DO
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Edge 5 — One name, one writer</h2>
+
+        <p>The whole orchestrator state — every watched URL, every diff, every PostHog event queue — lives inside <em>one</em> Durable Object. How? Three lines.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/index.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">function</span> <span class="code-function">getOrchestrator</span>(env: Env) {</span>
+<span class="code-line">  <span class="code-keyword">return</span> <span class="code-function">getAgentByName</span>&lt;Env, OrchestratorAgent&gt;(env.Orchestrator, <span class="code-string">"global"</span>);</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Whenever any handler needs the orchestrator, it calls this.</p>
+              <p class="tl">Look up the Durable Object by the name <code>"global"</code>. Always the same name. Always the same instance — Cloudflare guarantees it.</p>
+            </div>
+          </div>
+        </div>
+
+        <p>Because there's exactly one instance, there's exactly one writer. No locks, no transactions across nodes, no race conditions. Two cron firings can't collide because Cloudflare serialises calls into the same DO.</p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🪄</div>
+          <div class="callout-content">
+            <strong class="callout-title">When AI suggests "add Redis for locking"</strong>
+            <p>For most small-to-medium apps, the state fits in one DO. A singleton DO replaces: Postgres (for the source of truth), Redis (for locks), a cron daemon (it's a Cloudflare trigger), and a queue worker (the DO <em>is</em> the worker). Push back on infrastructure that exists to fix problems you don't have.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 9 — Scenario quiz: order of checks in isAllowedUrl
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Reading checks in order</h2>
+
+        <p>Security code rewards careful reading. Here's a scenario that depends entirely on the <em>sequence</em> of checks inside <code>isAllowedUrl</code>.</p>
+
+        <div class="quiz-container" id="quiz-module5-scenario">
+          <div class="quiz-question-block"
+               data-correct="option-d"
+               data-explanation-right="Correct. The function checks https: first, then BLOCKED_HOSTS, then the private suffix. Since http://internal.corp.local fails the https: check first, it returns reason: 'https_required' — never reaching the .local check. If you switched the URL to https://internal.corp.local, then the .local suffix check would fire and you'd get reason: 'private_suffix'. The skill being tested is reading guard clauses in order — the same URL can fail two different checks, but only the first one wins."
+               data-explanation-wrong="Re-read the function from the top down. Each check returns immediately on failure, so only the first failing check matters. Trace which check fires first for an http:// URL vs an https:// URL.">
+            <div class="scenario-block">
+              <div class="scenario-context">
+                <span class="scenario-label">Scenario</span>
+                <p>You register the URL <code>http://internal.corp.local/admin</code>. What does <code>isAllowedUrl</code> return, and why?</p>
+              </div>
+            </div>
+
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span><code>{ ok: true }</code> — it's a valid URL.</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span><code>{ ok: false, reason: "https_required" }</code> — it's HTTP, not HTTPS.</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span><code>{ ok: false, reason: "private_suffix" }</code> — the <code>.local</code> TLD is blocked.</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Both B <em>and</em> C would block it — but the function returns B because the <code>https:</code> check runs first.</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5-scenario')">Check Answer</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5-scenario')">Try Again</button>
+        </div>
+
+        <p>A note on the broader pattern: every check in this file is also defence in depth against the <span class="term" data-definition="SSRF — Server-Side Request Forgery — is when an attacker tricks your server into making HTTP requests on their behalf, often to internal addresses the attacker couldn't reach directly. We met this in Module 1 as part of the scraper's threat model.">SSRF</span> threat model we met in Module 1. Each rule blocks a different way an attacker might try to slip an internal target past the door.</p>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 10 — Close + Module 6 tease
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Five edges, five habits</h2>
+
+        <p>Each defense is small. Each one is the thing a careful engineer asks <em>before</em> shipping. Save these questions and pull them out the next time AI writes your code:</p>
+
+        <div class="step-cards">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <strong>"Is there a cheap check before the expensive one?"</strong>
+              <p>Hash before LLM. <code>HEAD</code> before <code>GET</code>. Cache before network.</p>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <strong>"What if the user-supplied URL is internal?"</strong>
+              <p>SSRF is the most-forgotten web vuln of the AI era. Always allow-list.</p>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <strong>"Are we comparing secrets in constant time?"</strong>
+              <p><code>===</code> on tokens leaks the answer in microseconds.</p>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <strong>"What does this code do if the path contains <code>..</code>?"</strong>
+              <p>Validate user-controlled paths before any read.</p>
+            </div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <strong>"Does this need a database, or is one writer enough?"</strong>
+              <p>If one writer is enough, a singleton DO replaces a whole stack.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">➡️</div>
+          <div class="callout-content">
+            <strong class="callout-title">Next up — Module 6: When the Edge Bites Back</strong>
+            <p>These five defenses cover the known threats. But code still meets reality at 3am: scrapes time out, LLMs return garbage, snapshots get deleted while a request is mid-flight. Module 6 is the <em>failure surface</em> — what happens when the defenses hold but something else gives way.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</section>

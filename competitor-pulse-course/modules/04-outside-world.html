@@ -1,0 +1,395 @@
+<section class="module" id="module-4" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <header class="module-header animate-in">
+      <span class="module-number">04</span>
+      <h1 class="module-title">Talking to the Outside World</h1>
+      <p class="module-subtitle">A small country sends two consular missions per URL — one to render a page, one to summarize a change. Every call leaves a paper trail.</p>
+    </header>
+
+    <div class="module-body">
+
+      <!-- ============================================================
+           SCREEN 1 — Opening hook + callback to Module 3
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Where Module 3 left off</h2>
+
+        <p>In <strong>Module 3</strong> we watched the cron fire at 3am and the Orchestrator scrape every URL <em>at the same time</em>. We hand-waved past two important calls: the one that renders the page, and the one that summarizes the change.</p>
+
+        <p>This module zooms in on those two calls. They sit at the edge of our system — they leave Cloudflare's servers, talk to <em>other companies' servers</em>, and come back. That's where most of the cost lives, where most failures happen, and where rate limits can suspend your account if you're sloppy.</p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🛂</div>
+          <div class="callout-content">
+            <strong class="callout-title">Think of CompetitorPulse Lite as a small country</strong>
+            <p>Whenever it needs something from <em>outside its borders</em> — render a foreign webpage, ask a foreign AI for a Spanish summary — it never talks to the foreigners directly. It sends a request through a consulate: <strong>Browser Run</strong> for rendering, <strong>AI Gateway</strong> for the LLM. The consulate handles paperwork (auth tokens), keeps a logbook (every call is recorded), and can refuse entry (rate limits).</p>
+          </div>
+        </div>
+
+        <div class="pattern-cards">
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">🌐</div>
+            <h4 class="pattern-title">Call 1 — Browser Run</h4>
+            <p class="pattern-desc">Cloudflare's hosted <span class="term" data-definition="A headless browser is a real web browser — Chrome, usually — that runs on a server with no screen attached. It loads pages, runs their JavaScript, and lets a program read the final rendered HTML. Useful for sites that don't show their real content until JavaScript runs. When talking to AI, you'd say 'use a headless browser to scrape this page' if the site is JS-heavy.">headless browser</span>. Renders a URL and returns clean markdown. No Puppeteer code in our project — it's a single HTTP request.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">🤖</div>
+            <h4 class="pattern-title">Call 2 — AI Gateway → OpenRouter</h4>
+            <p class="pattern-desc">A proxy in front of an aggregator in front of dozens of LLM providers. Three layers, one HTTP call. Logs every prompt, caches identical ones, and uses free-tier models.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 2 — Browser Run snippet (Snippet A)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The first call — render a page</h2>
+
+        <p>To detect a change, we need the page's actual content. Many SaaS pricing pages are blank HTML until JavaScript runs, so we can't just <code>fetch()</code> the URL — we'd get an empty shell. Browser Run does the rendering for us and returns plain markdown.</p>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts</span>
+            <pre><code><span class="code-line"><span class="code-keyword">private async</span> <span class="code-function">fetchMarkdown</span>(url: <span class="code-keyword">string</span>): Promise&lt;<span class="code-keyword">string</span>&gt; {</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!<span class="code-keyword">this</span>.env.BROWSER_RUN_TOKEN) {</span>
+<span class="code-line">    <span class="code-keyword">throw new</span> <span class="code-function">Error</span>(<span class="code-string">"missing_browser_run_token"</span>);</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> endpoint = <span class="code-string">`${</span><span class="code-keyword">this</span>.env.BROWSER_RUN_BASE<span class="code-string">}/${</span><span class="code-keyword">this</span>.env.CF_ACCOUNT_ID<span class="code-string">}/browser-rendering/markdown`</span>;</span>
+<span class="code-line">  <span class="code-keyword">const</span> response = <span class="code-keyword">await</span> <span class="code-function">fetch</span>(endpoint, {</span>
+<span class="code-line">    <span class="code-property">method</span>: <span class="code-string">"POST"</span>,</span>
+<span class="code-line">    <span class="code-property">headers</span>: {</span>
+<span class="code-line">      <span class="code-string">"Authorization"</span>: <span class="code-string">`Bearer ${</span><span class="code-keyword">this</span>.env.BROWSER_RUN_TOKEN<span class="code-string">}`</span>,</span>
+<span class="code-line">      <span class="code-string">"Content-Type"</span>: <span class="code-string">"application/json"</span></span>
+<span class="code-line">    },</span>
+<span class="code-line">    <span class="code-property">body</span>: <span class="code-function">JSON.stringify</span>({ url })</span>
+<span class="code-line">  });</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> payload = (<span class="code-keyword">await</span> response.<span class="code-function">json</span>().<span class="code-function">catch</span>(() =&gt; <span class="code-keyword">null</span>)) <span class="code-keyword">as</span></span>
+<span class="code-line">    | { success?: <span class="code-keyword">boolean</span>; result?: <span class="code-keyword">unknown</span>; errors?: Array&lt;{ message?: <span class="code-keyword">string</span> }&gt; }</span>
+<span class="code-line">    | <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (!response.ok || !payload?.success || <span class="code-keyword">typeof</span> payload.result !== <span class="code-string">"string"</span>) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> reason = payload?.errors?.[<span class="code-number">0</span>]?.message ?? <span class="code-string">`browser_run_http_${</span>response.status<span class="code-string">}`</span>;</span>
+<span class="code-line">    <span class="code-keyword">throw new</span> <span class="code-function">Error</span>(reason);</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> payload.result.<span class="code-function">trim</span>();</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Define a private helper called <code>fetchMarkdown</code> — give it a URL, get back the rendered page as text.</p>
+              <p class="tl">First, paranoid check: do we have a <span class="term" data-definition="A Bearer token is a long random string that proves you have permission to use an API — like a wristband at a festival that gets you into a venue. Whoever holds the wristband gets in, so you keep it secret. When talking to AI, you'd say 'use a Bearer token in the Authorization header.'">Bearer token</span> to use? If not, refuse to leave the building.</p>
+              <p class="tl">Build the URL we're going to call. It bakes in <em>which Cloudflare account</em> is making the request — Browser Run knows whose quota to charge.</p>
+              <p class="tl">Send a POST request to that URL. POST means "I'm sending data," not just "give me this page."</p>
+              <p class="tl">Two headers. <strong>Authorization</strong> is our wristband. <strong>Content-Type</strong> tells Browser Run "the body is JSON, not a form or a file."</p>
+              <p class="tl">The body itself: just <code>{ url: "..." }</code>. That's all Browser Run needs.</p>
+              <p class="tl">Try to read the response as JSON. If it's broken garbage, get <code>null</code> back instead of crashing.</p>
+              <p class="tl">If anything went wrong — HTTP error, <code>success: false</code>, or the result isn't text — throw an error with the best reason we can find.</p>
+              <p class="tl">Otherwise, return the markdown with whitespace stripped. Done.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 3 — AI Gateway endpoint URL + Code↔English (Snippet B)
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">The second call — three nested services, one URL</h2>
+
+        <p>Once we have new markdown, we diff it against last time and ask an AI to summarize the change in Spanish. The endpoint URL itself tells the whole story — read it left to right and you can see the consulate structure.</p>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">🗺️</div>
+          <div class="callout-content">
+            <strong class="callout-title">The URL <em>is</em> the routing</strong>
+            <p style="font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.7;">https://<strong style="color: var(--color-actor-2)">gateway.ai.cloudflare.com</strong>/v1/<strong>{account}</strong>/<strong style="color: var(--color-actor-3)">{slug}</strong>/<strong style="color: var(--color-actor-1)">openrouter</strong>/v1/chat/completions</p>
+            <p><strong style="color: var(--color-actor-2)">gateway.ai.cloudflare.com</strong> — talk to Cloudflare's <span class="term" data-definition="AI Gateway is a Cloudflare service that sits between your app and any LLM provider (OpenAI, Anthropic, OpenRouter, etc.). Every call passes through it, so it can log, cache, rate-limit, and fall back without you changing your code. When talking to AI, you'd say 'route this through an AI gateway so we can see costs.'">AI Gateway</span>, not the LLM directly. <strong style="color: var(--color-actor-3)">{slug}</strong> — the name of <em>your</em> gateway (your logbook). <strong style="color: var(--color-actor-1)">/openrouter/</strong> — "forward this to OpenRouter, but log it in my gateway named <code>{slug}</code>." OpenRouter then picks an actual model.</p>
+          </div>
+        </div>
+
+        <div class="translation-block">
+          <div class="translation-code">
+            <span class="translation-label">CODE — src/orchestrator.ts (summarizeChange)</span>
+            <pre><code><span class="code-line"><span class="code-keyword">private async</span> <span class="code-function">summarizeChange</span>(watched: WatchedUrlRow, diff: <span class="code-keyword">string</span>, isInitial: <span class="code-keyword">boolean</span>): Promise&lt;<span class="code-keyword">string</span>&gt; {</span>
+<span class="code-line">  <span class="code-keyword">if</span> (!<span class="code-keyword">this</span>.env.OPENROUTER_TOKEN || !<span class="code-keyword">this</span>.env.CF_AIG_TOKEN) {</span>
+<span class="code-line">    <span class="code-keyword">return</span> isInitial ? <span class="code-string">"Initial snapshot captured."</span> : <span class="code-string">"Change detected. LLM summary unavailable."</span>;</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> endpoint = <span class="code-string">`https://gateway.ai.cloudflare.com/v1/${</span><span class="code-keyword">this</span>.env.CF_ACCOUNT_ID<span class="code-string">}/${</span><span class="code-keyword">this</span>.env.AI_GATEWAY_SLUG<span class="code-string">}/openrouter/v1/chat/completions`</span>;</span>
+<span class="code-line">  <span class="code-keyword">const</span> prompt = [</span>
+<span class="code-line">    <span class="code-string">"Summarize this competitor website change for a product team."</span>,</span>
+<span class="code-line">    <span class="code-string">"Return Spanish, max 3 concise bullets, no markdown table."</span>,</span>
+<span class="code-line">    <span class="code-string">`URL: ${</span>watched.url<span class="code-string">}`</span>,</span>
+<span class="code-line">    <span class="code-string">`Initial snapshot: ${</span>isInitial ? <span class="code-string">"yes"</span> : <span class="code-string">"no"</span><span class="code-string">}`</span>,</span>
+<span class="code-line">    <span class="code-string">"Diff:"</span>,</span>
+<span class="code-line">    diff.<span class="code-function">slice</span>(<span class="code-number">0</span>, <span class="code-number">12000</span>)</span>
+<span class="code-line">  ].<span class="code-function">join</span>(<span class="code-string">"\n"</span>);</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> response = <span class="code-keyword">await</span> <span class="code-function">fetch</span>(endpoint, {</span>
+<span class="code-line">    <span class="code-property">method</span>: <span class="code-string">"POST"</span>,</span>
+<span class="code-line">    <span class="code-property">headers</span>: {</span>
+<span class="code-line">      <span class="code-string">"Authorization"</span>: <span class="code-string">`Bearer ${</span><span class="code-keyword">this</span>.env.OPENROUTER_TOKEN<span class="code-string">}`</span>,</span>
+<span class="code-line">      <span class="code-string">"cf-aig-authorization"</span>: <span class="code-string">`Bearer ${</span><span class="code-keyword">this</span>.env.CF_AIG_TOKEN<span class="code-string">}`</span>,</span>
+<span class="code-line">      <span class="code-string">"Content-Type"</span>: <span class="code-string">"application/json"</span></span>
+<span class="code-line">    },</span>
+<span class="code-line">    <span class="code-property">body</span>: <span class="code-function">JSON.stringify</span>({</span>
+<span class="code-line">      <span class="code-property">model</span>: OPENROUTER_MODEL,</span>
+<span class="code-line">      <span class="code-property">messages</span>: [{ <span class="code-property">role</span>: <span class="code-string">"user"</span>, <span class="code-property">content</span>: prompt }],</span>
+<span class="code-line">      <span class="code-property">max_tokens</span>: <span class="code-number">180</span></span>
+<span class="code-line">    })</span>
+<span class="code-line">  });</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">const</span> payload = (<span class="code-keyword">await</span> response.<span class="code-function">json</span>().<span class="code-function">catch</span>(() =&gt; <span class="code-keyword">null</span>)) <span class="code-keyword">as</span></span>
+<span class="code-line">    | { choices?: Array&lt;{ message?: { content?: <span class="code-keyword">string</span> | <span class="code-keyword">null</span> } }&gt;; error?: { message?: <span class="code-keyword">string</span> } }</span>
+<span class="code-line">    | <span class="code-keyword">null</span>;</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">if</span> (!response.ok) {</span>
+<span class="code-line">    <span class="code-keyword">const</span> reason = payload?.error?.message ?? <span class="code-string">`openrouter_http_${</span>response.status<span class="code-string">}`</span>;</span>
+<span class="code-line">    console.<span class="code-function">warn</span>(<span class="code-function">JSON.stringify</span>({ <span class="code-property">level</span>: <span class="code-string">"warn"</span>, <span class="code-property">message</span>: <span class="code-string">"summary_failed"</span>, reason }));</span>
+<span class="code-line">    <span class="code-keyword">return</span> isInitial ? <span class="code-string">"Initial snapshot captured."</span> : <span class="code-string">"Change detected. Summary request failed."</span>;</span>
+<span class="code-line">  }</span>
+<span class="code-line"></span>
+<span class="code-line">  <span class="code-keyword">return</span> payload?.choices?.[<span class="code-number">0</span>]?.message?.content?.<span class="code-function">trim</span>() || <span class="code-string">"Change detected."</span>;</span>
+<span class="code-line">}</span></code></pre>
+          </div>
+          <div class="translation-english">
+            <span class="translation-label">PLAIN ENGLISH</span>
+            <div class="translation-lines">
+              <p class="tl">Define <code>summarizeChange</code>. It takes the URL being watched, the diff text, and a flag for "is this the very first scrape?"</p>
+              <p class="tl">No tokens for OpenRouter <em>or</em> the gateway? Don't even try — return a friendly placeholder string.</p>
+              <p class="tl">Build the endpoint URL. The <code>/openrouter/</code> in the middle is the key: it tells AI Gateway "forward this to OpenRouter, but log it in my gateway named <code>{slug}</code> first."</p>
+              <p class="tl">Compose the prompt as a list of strings, joined by newlines. We ask for Spanish, 3 bullets, no tables.</p>
+              <p class="tl">Cap the diff at 12,000 characters — LLMs charge by token and we don't need the whole page, just enough to summarize the delta.</p>
+              <p class="tl">Now POST to that endpoint. The body is the standard OpenAI-style chat request — model, messages, max output length.</p>
+              <p class="tl"><strong>Two headers, two wristbands.</strong> <code>Authorization</code> is the OpenRouter wristband — for the LLM aggregator. <code>cf-aig-authorization</code> is the Cloudflare gateway wristband — for the consulate itself. Both are checked; missing either one fails the request.</p>
+              <p class="tl">Try to parse the JSON response. If it's malformed, fall back to <code>null</code> instead of crashing.</p>
+              <p class="tl">If the gateway returned an HTTP error, log it as a structured warning (so PostHog and Cloudflare logs can find it) and return a graceful "summary failed" string. We do <em>not</em> throw — a failed summary shouldn't kill the whole round.</p>
+              <p class="tl">Otherwise dig through the OpenAI-style response shape: <code>choices[0].message.content</code>. Trim it. If it's empty somehow, fall back to a one-liner.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">💡</div>
+          <div class="callout-content">
+            <strong class="callout-title">Aha! — <code>openrouter/free</code> is a router, not a model</strong>
+            <p>The model name we send is <code>"openrouter/free"</code>. That's not a real LLM — it's a <em>router</em>. OpenRouter looks at currently-available free-tier models (Llama, Gemma, Mistral, etc.), picks one, and forwards your request. If that model is <span class="term" data-definition="A rate limit is a cap on how many requests you can make to a service in a given window — like a nightclub with a capacity limit. Once the cap is hit, you have to wait. When talking to AI, you'd say 'check if we're hitting the rate limit before retrying.'">rate-limited</span>, OpenRouter falls through to the next one. You pay nothing, but you also don't get to guarantee which model writes your summary.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 4 — Group chat animation
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Eavesdrop on one summarize call</h2>
+
+        <p>Click through this group chat to watch one summarize request bounce through all three actors. Notice the cache check, the free-tier routing, and the receipt that comes back at the end.</p>
+
+        <div class="chat-window" id="chat-module4">
+          <div class="chat-messages">
+
+            <div class="chat-message" data-msg="0" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">O</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Summarize this diff (12 KB). Token: <code>cf-aig-…</code></p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="1" data-sender="gateway" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">G</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">AI Gateway</span>
+                <p>Logging request… checking <span class="term" data-definition="A cache key is the fingerprint used to look up a stored response. For AI Gateway it's basically the endpoint + the full request body (model, prompt, settings). If two requests produce the same fingerprint, the second one gets the cached answer for free. When talking to AI, you'd say 'is this part of the cache key?'">cache key</span>… miss.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="2" data-sender="gateway" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">G</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">AI Gateway</span>
+                <p>Forwarding to <code>openrouter/free</code>. Token: <code>or-…</code></p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="3" data-sender="openrouter" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-3)">R</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-3)">OpenRouter</span>
+                <p>Routed to <code>meta-llama/llama-3-8b:free</code>. Took 1.3s. 89 tokens output.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="4" data-sender="gateway" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-2)">G</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-2)">AI Gateway</span>
+                <p>Here's the summary. Cost: $0.00 (free tier). Latency: 1.3s. Logged in dashboard.</p>
+              </div>
+            </div>
+
+            <div class="chat-message" data-msg="5" data-sender="orchestrator" style="display:none">
+              <div class="chat-avatar" style="background: var(--color-actor-1)">O</div>
+              <div class="chat-bubble">
+                <span class="chat-sender" style="color: var(--color-actor-1)">Orchestrator</span>
+                <p>Writing summary to <code>change_event</code>.</p>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="chat-typing" id="chat-typing" style="display:none">
+            <div class="chat-avatar" id="typing-avatar">?</div>
+            <div class="chat-typing-dots">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+
+          <div class="chat-controls">
+            <button class="btn chat-next-btn">Next Message</button>
+            <button class="btn chat-all-btn">Play All</button>
+            <button class="btn chat-reset-btn">Replay</button>
+            <span class="chat-progress"></span>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 5 — Why proxy at all? + Pattern cards
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Why a proxy in front of an LLM?</h2>
+
+        <p>You could skip AI Gateway and call OpenRouter directly. The code would be one header shorter. So why pay the indirection? Three reasons, and each one is the reason you'd add a proxy in any large system.</p>
+
+        <div class="pattern-cards">
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+            <div class="pattern-icon" style="background: var(--color-actor-2)">📊</div>
+            <h4 class="pattern-title"><span class="term" data-definition="Observability is your ability to see what a running system is actually doing — every request, its latency, its cost, what came in, what went out. Without it, debugging is guessing. When talking to AI, you'd say 'add observability so we can see why this is slow.'">Observability</span></h4>
+            <p class="pattern-desc">Every LLM call shows up in a Cloudflare dashboard — model, latency, cost, prompt, response. No proxy means instrumenting every call site by hand.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+            <div class="pattern-icon" style="background: var(--color-actor-1)">💾</div>
+            <h4 class="pattern-title">Caching</h4>
+            <p class="pattern-desc">Same diff + same prompt + same model = same cache key. Second call returns the stored answer for free. Cache hits show up in the dashboard with a <code>cached: true</code> badge.</p>
+          </div>
+          <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+            <div class="pattern-icon" style="background: var(--color-actor-3)">🛡️</div>
+            <h4 class="pattern-title"><span class="term" data-definition="A fallback is a backup plan — if the primary thing fails, automatically try the next one. Like having a generator that kicks in when the power goes out. When talking to AI, you'd say 'set up a fallback to Workers AI if OpenRouter is down.'">Fallback</span> &amp; rate limiting</h4>
+            <p class="pattern-desc">If OpenRouter is down, AI Gateway can be configured to fall back to Workers AI. Per-app rate limits prevent a runaway loop from burning through your budget.</p>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">📒</div>
+          <div class="callout-content">
+            <strong class="callout-title">PostHog: the third "outside" service</strong>
+            <p>There's a quieter external call: <code>posthog.capture()</code> fires after every round to log how many URLs were scraped and how many changed. Workers have no persistent process, so we build a fresh client every invocation with <code>flushAt: 1</code> and <code>flushInterval: 0</code> — every event is sent <em>immediately</em>, before <code>shutdown()</code>. Batching would lose every event the moment the request returned.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 6 — Quiz
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Stretch the concept</h2>
+
+        <p>Two scenarios. Neither has a textbook-correct answer — they're about whether you understood <em>why</em> we set things up this way.</p>
+
+        <div class="quiz-container" id="quiz-module4">
+
+          <div class="quiz-question-block"
+               data-correct="option-b"
+               data-explanation-right="Exactly — the cache key is built from the endpoint + the full request body. The prompt is in the body, so changing it changes the fingerprint. Different fingerprint = cache miss = fresh LLM call (and a fresh charge, if you weren't on the free tier)."
+               data-explanation-wrong="Not quite. The AI Gateway's cache key is the endpoint plus the entire request body (model, messages, settings). The prompt lives in the body, so changing a single character changes the key — and the gateway has to ask the LLM all over again. That's actually the behavior you want: you don't want a stale answer to a new question.">
+            <h3 class="quiz-question">You change the prompt and re-run the same diff through the same model. Will AI Gateway return a cached response?</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Yes — the model and diff are identical, that's enough.</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>No — the prompt is part of the cache key, so a new prompt = new request.</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Only if the diff is exactly identical, regardless of prompt.</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Only if you opt in by setting a <code>use-cache</code> header.</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-question-block"
+               data-correct="option-b"
+               data-explanation-right="Right. In a long-running Node server, batching events is a performance win — you flush every few seconds. But a Worker invocation lasts milliseconds and then the process is gone. Anything still sitting in a batch buffer is lost. The trade-off is real: we send one HTTP request per event instead of one per batch — but on Workers, that's the only way to capture anything at all."
+               data-explanation-wrong="Almost — but think about what 'no persistent process' means for batching. Workers spin up, run your handler, and disappear. There's no next-tick where a buffered batch could flush. If we set flushAt to 10, the first 9 events would be queued and then vaporized the moment the request returned. flushAt: 1 trades a tiny bit of efficiency for a guarantee that every event actually leaves the worker.">
+            <h3 class="quiz-question">Why is <code>flushAt: 1, flushInterval: 0</code> set on the PostHog client?</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>It's a performance optimization — sending one event at a time is faster than batches.</span>
+              </button>
+              <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>Workers have no persistent process — if we batched events, they'd be lost the moment the request returned.</span>
+              </button>
+              <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>It's required by PostHog's free tier.</span>
+              </button>
+              <button class="quiz-option" data-value="option-d" onclick="selectOption(this)">
+                <div class="quiz-option-radio"></div>
+                <span>It makes dashboards refresh faster.</span>
+              </button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <button class="quiz-check-btn" onclick="checkQuiz('quiz-module4')">Check Answers</button>
+          <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module4')">Try Again</button>
+        </div>
+      </section>
+
+
+      <!-- ============================================================
+           SCREEN 7 — Wrap + tease Module 5
+           ============================================================ -->
+      <section class="screen animate-in">
+        <h2 class="screen-heading">Next up — the sharp edges</h2>
+
+        <p>You've now seen the two external calls that make this whole product possible, and you've seen why we route both through proxies instead of calling the LLM directly. Logs, caching, fallbacks — the boring parts that save your account.</p>
+
+        <p>But there's a layer underneath all this: the <em>defensive</em> tricks that keep the system from getting abused. SHA-256 short-circuits that skip the LLM entirely when nothing changed. A filter that blocks anyone from asking the worker to scrape <code>localhost</code>. Constant-time string comparison so attackers can't time their guesses. Coming up in <strong>Module 5 — Sharp Edges of the Edge.</strong></p>
+
+        <div class="callout callout-accent">
+          <div class="callout-icon">⚡</div>
+          <div class="callout-content">
+            <strong class="callout-title">One sentence to take with you</strong>
+            <p>Every call you make to someone else's API is a place where you pay money, where the call can fail in ways you don't control, and where you'll get rate-limited if you're sloppy. The fix is almost never "be more careful in your code" — it's "put a proxy in front that handles all three at once."</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</section>

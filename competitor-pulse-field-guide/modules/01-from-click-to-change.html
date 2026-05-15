@@ -1,0 +1,103 @@
+<section class="module" id="module-1">
+  <div class="module-content">
+    <header class="module-header">
+      <span class="module-number">01</span>
+      <h1 class="module-title">From One Button Click to a Competitor Alert</h1>
+      <p class="module-subtitle">CompetitorPulse Lite watches public web pages, notices when they change, and turns those changes into evidence plus a short AI summary.</p>
+    </header>
+
+    <div class="screen">
+      <h2 class="screen-heading">The product, in plain language</h2>
+      <p>Imagine a lookout tower for competitor pages. You register a pricing page or changelog, click Run now, and the system checks whether the page changed since the last snapshot.</p>
+      <div class="pattern-card animate-in">
+        <img src="assets/edge-monitoring-map.png" alt="Illustration of a dashboard sending monitoring work through an edge worker to external services" style="width:100%;border-radius:12px;display:block;margin-bottom:1rem;">
+        <p class="pattern-desc">The real app has two halves: a browser <span class="term" data-definition="A frontend is the part of an app people see and click. In this project it is the React dashboard.">frontend</span> and a Cloudflare <span class="term" data-definition="A Worker is code that runs on Cloudflare's edge network instead of on one fixed server.">Worker</span> backend that performs the monitoring.</p>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The core journey</h2>
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"You enter the backend URL and demo token in the dashboard"},
+        {"highlight":"flow-actor-1","label":"The dashboard asks for URLs, events, and health","packet":true,"from":"actor-1","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"The Worker checks the token and routes the request","packet":true,"from":"actor-2","to":"actor-3"},
+        {"highlight":"flow-actor-3","label":"The Orchestrator reads its stored URLs and event records"},
+        {"highlight":"flow-actor-1","label":"The dashboard displays metrics, summaries, and diff evidence","packet":true,"from":"actor-3","to":"actor-1"}
+      ]'>
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1"><div class="flow-actor-icon">UI</div><span>React dashboard</span></div>
+          <div class="flow-actor" id="flow-actor-2"><div class="flow-actor-icon">W</div><span>Hono Worker</span></div>
+          <div class="flow-actor" id="flow-actor-3"><div class="flow-actor-icon">O</div><span>Orchestrator</span></div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to begin</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">The dashboard asks for three things at once</h2>
+      <p>The frontend acts like a personal assistant making several phone calls at the same time. That matters because one slow endpoint should not force the dashboard to wait sequentially for every other piece.</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code><span class="code-line"><span class="code-keyword">export</span> <span class="code-keyword">async</span> <span class="code-keyword">function</span> <span class="code-function">fetchDashboardData</span>(config: ApiConfig): Promise&lt;DashboardData&gt; {</span>
+<span class="code-line">  <span class="code-keyword">const</span> [health, urlResponse, eventResponse] = <span class="code-keyword">await</span> Promise.<span class="code-function">all</span>([</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;Health&gt;(config, <span class="code-string">'/health'</span>),</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;{ urls?: WatchedUrl[]; stats?: Stats }&gt;(config, <span class="code-string">'/api/urls'</span>),</span>
+<span class="code-line">    <span class="code-function">request</span>&lt;{ events?: ChangeEvent[] }&gt;(config, <span class="code-string">'/api/events?limit=30'</span>),</span>
+<span class="code-line">  ]);</span>
+<span class="code-line"> </span>
+<span class="code-line">  <span class="code-keyword">return</span> {</span>
+<span class="code-line">    health,</span>
+<span class="code-line">    urls: urlResponse.urls ?? [],</span>
+<span class="code-line">    stats: { ...defaultStats, ...(urlResponse.stats ?? {}) },</span>
+<span class="code-line">    events: eventResponse.events ?? [],</span>
+<span class="code-line">  };</span>
+<span class="code-line">}</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">Plain English</span>
+          <div class="translation-lines">
+            <p class="tl">Create one function that loads everything the dashboard needs.</p>
+            <p class="tl">Ask for health, watched URLs, and recent events in parallel.</p>
+            <p class="tl">Call the public health endpoint.</p>
+            <p class="tl">Call the protected URL list endpoint.</p>
+            <p class="tl">Call the protected recent-events endpoint.</p>
+            <p class="tl">Wait until all three replies arrive.</p>
+            <p class="tl">Return one clean dashboard-shaped object.</p>
+            <p class="tl">Use empty arrays and default stats so the UI has safe fallback values.</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">AI</div>
+        <div class="callout-content">
+          <strong class="callout-title">Steering insight</strong>
+          <p>When asking an AI agent to add a dashboard widget, say whether it needs new backend data or can reuse this existing <span class="term" data-definition="A data shape is the exact fields an object contains. AI agents make fewer mistakes when you name the shape they should extend.">data shape</span>.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2 class="screen-heading">Try the mental model</h2>
+      <div class="quiz-container" id="quiz-module1">
+        <div class="quiz-question-block" data-correct="option-b" data-explanation-right="Exactly. A new dashboard metric usually needs the backend response to include the value first." data-explanation-wrong="Not quite. If the frontend has nothing to display, styling alone will not invent trustworthy data.">
+          <h3 class="quiz-question">You want a new card: 'failed scrapes today'. What should you ask an AI coding agent to check first?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Only the CSS for the metric cards.</span></button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Whether the Worker or Orchestrator returns that stat.</span></button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>The Google Fonts import.</span></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module1')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module1')">Try Again</button>
+      </div>
+    </div>
+  </div>
+</section>
