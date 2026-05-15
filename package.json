@@ -10,6 +10,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
+    "check:cors": "node scripts/check-health-cors.mjs",
     "cf-typegen": "wrangler types"
   },
   "keywords": [],

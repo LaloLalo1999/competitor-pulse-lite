@@ -49,6 +49,17 @@ export type ChangeEvent = {
   model_used: string | null;
 };
 
+export type ChangeEventDetail = ChangeEvent & {
+  diff_url: string;
+  snapshot_url: string;
+  previous_snapshot_url: string | null;
+};
+
+export type EventDiff = {
+  event: ChangeEvent;
+  diff: string;
+};
+
 export type RunRoundResult = {
   checked: number;
   changed: number;

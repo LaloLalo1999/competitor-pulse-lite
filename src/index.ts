@@ -10,6 +10,14 @@ export { OrchestratorAgent };
 
 const app = new Hono<{ Bindings: Env }>();
 
+const ALLOWED_ORIGINS = new Set([
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://competitor-pulse.pages.dev"
+]);
+const CORS_METHODS = "GET, POST, OPTIONS";
+const CORS_HEADERS = "X-Auth-Token, Content-Type";
+
 const AddUrlSchema = z.object({
   url: z.string().url().max(2048),
   label: z
@@ -18,6 +26,23 @@ const AddUrlSchema = z.object({
     .max(80)
     .regex(/^[\w\s\-.,&()]+$/u)
     .optional()
+});
+
+app.use("*", async (c, next) => {
+  const origin = c.req.header("Origin");
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    c.header("Access-Control-Allow-Origin", origin);
+    c.header("Vary", "Origin");
+    c.header("Access-Control-Allow-Methods", CORS_METHODS);
+    c.header("Access-Control-Allow-Headers", CORS_HEADERS);
+    c.header("Access-Control-Max-Age", "86400");
+  }
+
+  if (c.req.method === "OPTIONS") {
+    return c.body(null, 204);
+  }
+
+  await next();
 });
 
 app.get("/", (c) => c.json({ name: "CompetitorPulse Lite", status: "ok" }));
@@ -61,6 +86,48 @@ app.get("/api/events", async (c) => {
   const limit = Number(c.req.query("limit") ?? "25");
   const orchestrator = await getOrchestrator(c.env);
   return c.json(await orchestrator.listEvents(Number.isFinite(limit) ? limit : 25));
+});
+
+app.get("/api/events/:eventId", async (c) => {
+  const orchestrator = await getOrchestrator(c.env);
+  const event = await orchestrator.getEvent(c.req.param("eventId"));
+  if (!event) return c.json({ error: "event_not_found" }, 404);
+  return c.json({ event });
+});
+
+app.get("/api/events/:eventId/diff", async (c) => {
+  const orchestrator = await getOrchestrator(c.env);
+  const result = await orchestrator.getEventDiff(c.req.param("eventId"));
+  if (!result) return c.json({ error: "event_or_snapshot_not_found" }, 404);
+
+  c.header("Content-Type", "text/plain; charset=utf-8");
+  return c.text(result.diff);
+});
+
+app.get("/api/snapshots", async (c) => {
+  const key = c.req.query("key");
+  if (!key) return c.json({ error: "snapshot_key_required" }, 400);
+
+  const orchestrator = await getOrchestrator(c.env);
+  const markdown = await orchestrator.getSnapshot(key);
+  if (markdown === null) return c.json({ error: "snapshot_not_found" }, 404);
+
+  c.header("Content-Type", "text/markdown; charset=utf-8");
+  c.header("Cache-Control", "private, max-age=60");
+  return c.text(markdown);
+});
+
+app.get("/api/snapshots/*", async (c) => {
+  const key = c.req.query("key") ?? c.req.param("*");
+  if (!key) return c.json({ error: "snapshot_key_required" }, 400);
+
+  const orchestrator = await getOrchestrator(c.env);
+  const markdown = await orchestrator.getSnapshot(key);
+  if (markdown === null) return c.json({ error: "snapshot_not_found" }, 404);
+
+  c.header("Content-Type", "text/markdown; charset=utf-8");
+  c.header("Cache-Control", "private, max-age=60");
+  return c.text(markdown);
 });
 
 app.post("/api/run-round", async (c) => {

@@ -26,6 +26,10 @@ Proyecto inicializado, versionado y desplegado.
   - summary con OpenRouter vía Cloudflare AI Gateway
   - evento persistido en SQLite del Durable Object
 - `GET /api/events?limit=25` lista eventos recientes.
+- `GET /api/events/:eventId` devuelve detalle de evento con URLs frontend para diff y snapshots.
+- `GET /api/events/:eventId/diff` devuelve diff text/plain calculado desde snapshots R2.
+- `GET /api/snapshots?key=...` devuelve snapshot markdown autenticado con validación de key `snapshots/`.
+- CORS permite `http://localhost:5173`, `http://127.0.0.1:5173` y `https://competitor-pulse.pages.dev` para el dashboard.
 - Worker deployado y validado contra producción.
 
 ## Secrets configurados
@@ -85,21 +89,17 @@ curl -sS \
    - Para llegar rápido a demo, polling cada 5-10s sobre `/api/events` es suficiente.
    - WebSocket puede quedar como enhancement si hay tiempo.
 
-3. Añadir endpoint de snapshot/diff.
-   - `GET /api/snapshots/*` o `GET /api/events/:id/diff`.
-   - Necesario si el dashboard quiere mostrar antes/después o diff completo.
-
-4. Mejorar estabilidad de detección.
+3. Mejorar estabilidad de detección.
    - Vercel pricing cambia en cada render por contenido dinámico, así que genera cambios frecuentes.
    - Agregar 1 URL más estable para demostrar `unchanged`.
    - Opcional: normalizar markdown removiendo timestamps/scripts/ruido antes de hash.
 
-5. Preparar datos demo.
+4. Preparar datos demo.
    - Mantener `https://vercel.com/pricing` para mostrar cambios.
    - Agregar una página estable, por ejemplo `https://example.com`, para contraste.
    - Ejecutar una ronda antes de la presentación para poblar eventos.
 
-6. Preparar slides finales.
+5. Preparar slides finales.
    - Usar docs existentes para arquitectura, seguridad y escalabilidad.
    - Enfatizar cuatro paralelismos: fan-out scraping, fan-out summaries, edge POPs, I/O async.
 

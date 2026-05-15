@@ -1,6 +1,15 @@
 import { Agent } from "agents";
 import { createPatch } from "diff";
-import type { ChangeEvent, Env, RunRoundResult, Stats, UrlListResponse, WatchedUrl } from "./types";
+import type {
+  ChangeEvent,
+  ChangeEventDetail,
+  Env,
+  EventDiff,
+  RunRoundResult,
+  Stats,
+  UrlListResponse,
+  WatchedUrl
+} from "./types";
 
 type WatchedUrlRow = Omit<WatchedUrl, "latest_summary">;
 type LatestSummaryRow = { url_id: string; summary: string | null };
@@ -112,6 +121,43 @@ export class OrchestratorAgent extends Agent<Env> {
     return { events: rows };
   }
 
+  async getEvent(eventId: string): Promise<ChangeEventDetail | null> {
+    const event = this.findEvent(eventId);
+    if (!event) return null;
+
+    return {
+      ...event,
+      diff_url: `/api/events/${encodeURIComponent(event.id)}/diff`,
+      snapshot_url: `/api/snapshots?key=${encodeURIComponent(event.r2_key_new)}`,
+      previous_snapshot_url: event.r2_key_prev
+        ? `/api/snapshots?key=${encodeURIComponent(event.r2_key_prev)}`
+        : null
+    };
+  }
+
+  async getEventDiff(eventId: string): Promise<EventDiff | null> {
+    const event = this.findEvent(eventId);
+    if (!event) return null;
+
+    const latest = await this.readSnapshot(event.r2_key_new);
+    if (latest === null) return null;
+
+    if (!event.r2_key_prev) {
+      return { event, diff: "Initial snapshot captured." };
+    }
+
+    const previous = await this.readSnapshot(event.r2_key_prev);
+    const diff = previous === null
+      ? "Previous snapshot is no longer available."
+      : createPatch(`${event.label ?? event.url}.md`, previous, latest);
+
+    return { event, diff };
+  }
+
+  async getSnapshot(key: string): Promise<string | null> {
+    return this.readSnapshot(key);
+  }
+
   async addUrl(
     input: { url: string; label?: string | null }
   ): Promise<
@@ -168,6 +214,30 @@ export class OrchestratorAgent extends Agent<Env> {
       total_changes: stats.get("total_changes") ?? changes,
       total_llm_calls: stats.get("total_llm_calls") ?? 0
     };
+  }
+
+  private findEvent(eventId: string): ChangeEvent | null {
+    const row = this.sql<ChangeEventRow>`
+      SELECT
+        ce.id,
+        ce.url_id,
+        wu.url,
+        wu.label,
+        ce.detected_at,
+        ce.prev_hash,
+        ce.new_hash,
+        ce.diff_size,
+        ce.r2_key_prev,
+        ce.r2_key_new,
+        ce.summary,
+        ce.model_used
+      FROM change_events ce
+      JOIN watched_urls wu ON wu.id = ce.url_id
+      WHERE ce.id = ${eventId}
+      LIMIT 1
+    `[0];
+
+    return row ?? null;
   }
 
   private async scrapeOne(
@@ -274,10 +344,19 @@ export class OrchestratorAgent extends Agent<Env> {
 
     if (!previous?.r2_key_new) return null;
 
-    const object = await this.env.SNAPSHOTS.get(previous.r2_key_new);
+    const markdown = await this.readSnapshot(previous.r2_key_new);
+    if (markdown === null) return null;
+
+    return { key: previous.r2_key_new, markdown };
+  }
+
+  private async readSnapshot(key: string): Promise<string | null> {
+    if (!isSafeSnapshotKey(key)) return null;
+
+    const object = await this.env.SNAPSHOTS.get(key);
     if (!object) return null;
 
-    return { key: previous.r2_key_new, markdown: await object.text() };
+    return object.text();
   }
 
   private async summarizeChange(watched: WatchedUrlRow, diff: string, isInitial: boolean): Promise<string> {
@@ -325,6 +404,17 @@ export class OrchestratorAgent extends Agent<Env> {
   private incrementStat(key: string) {
     this.sql`UPDATE stats SET value = value + 1 WHERE key = ${key}`;
   }
+}
+
+function isSafeSnapshotKey(key: string): boolean {
+  return (
+    key.length > 0 &&
+    key.length <= 512 &&
+    key.startsWith("snapshots/") &&
+    !key.includes("..") &&
+    !key.includes("//") &&
+    !/[\u0000-\u001f\u007f]/u.test(key)
+  );
 }
 
 async function sha256(value: string): Promise<string> {

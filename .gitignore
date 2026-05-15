@@ -4,6 +4,8 @@ node_modules/
 .claude/
 .codex/
 .hermes/
+.DS_Store
 dist/
 frontend/dist/
+frontend/tsconfig.tsbuildinfo
 npm-debug.log*

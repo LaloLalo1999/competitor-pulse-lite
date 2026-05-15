@@ -1,0 +1,202 @@
+--- SLIDE 1 ---
+CompetitorPulse Lite
+Sistema multi-agente escalable para monitoreo de competidores
+Cloudflare Workers
+Durable Objects
+R2 + AI Gateway
+Browser Run
+Scalers 6 — Carlos Cervantes · Eduardo García · Sebastián García-Moreno
+ITESO · Diseño de Sistemas Escalables · Demo 20 min
+20
+min presentación
+3
+entregables Canvas
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+01
+
+--- SLIDE 2 ---
+1. Overview: el problema
+Detectar cambios públicos importantes sin revisar manualmente cada sitio.
+Dolor del usuario
+Pricing, features, changelogs y copy cambian sin aviso. Revisar manualmente no escala.
+Objetivo del MVP
+Registrar URLs, hacer scraping programado/manual, guardar snapshots y resumir cambios con IA.
+Valor académico
+Defender un diseño escalable: edge, estado coordinado, paralelismo y evaluación de riesgos.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+02
+
+--- SLIDE 3 ---
+2. Solución general
+Pipeline desde URL registrada hasta evento resumido.
+1
+Registrar URL
+2
+Scrape markdown
+3
+Hash + diff
+4
+Resumen IA
+5
+Dashboard/API
+Worker valida auth + payload + SSRF.
+OrchestratorAgent concentra coordinación y SQLite.
+R2 guarda evidencia histórica; AI Gateway resume cambios.
+El endpoint funcional ya está desplegado para demo.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+03
+
+--- SLIDE 4 ---
+3. Arquitectura end-to-end
+Cloudflare edge + Durable Objects + R2 + AI Gateway.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+04
+
+--- SLIDE 5 ---
+4. Componentes clave
+Cada servicio tiene una responsabilidad clara.
+Worker API
+Entrada stateless con Hono, endpoints REST y validación Zod.
+OrchestratorAgent
+Durable Object con SQLite: URLs, stats, cron y eventos.
+Browser Run
+Render JS y salida markdown para diffs limpios.
+R2 Snapshots
+Historial markdown barato y auditable fuera de SQLite.
+AI Gateway
+Observabilidad, cache y routing hacia OpenRouter.
+Frontend
+Dashboard React/Vite: stats, eventos, run-now y forms.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+05
+
+--- SLIDE 6 ---
+5. Demo funcional
+Plan para mostrar que no es solo documentación.
+Secuencia demo
+1. Abrir /health público
+2. Mostrar dashboard/API
+3. Agregar URL HTTPS
+4. Ejecutar run-round
+5. Mostrar evento + summary
+6. Explicar snapshot R2
+Endpoint
+Worker/API:
+https://competitor-pulse.eduardo-lalo1999.workers.dev
+Health:
+/health
+Protegidos:
+/api/urls
+/api/events
+/api/run-round
+Nota Canvas
+Dashboard público: competitor-pulse.pages.dev. El Worker API queda como endpoint funcional de respaldo.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+06
+
+--- SLIDE 7 ---
+6. Decisiones arquitectónicas
+Trade-offs defendibles ante preguntas del profesor.
+Workers
+No VM/Express: edge, scale-to-zero, cold start bajo
+DO SQLite
+Estado cerca del coordinador; transaccional
+R2
+Snapshots grandes fuera de SQLite
+Browser Run
+Browsers gestionados; markdown limpio
+AI Gateway
+Observabilidad, cache, fallback
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+07
+
+--- SLIDE 8 ---
+7. Escalabilidad
+Paralelismo explícito + servicios administrados.
+N
+URLs en paralelo
+M
+summaries simultáneos
+300+
+POPs Cloudflare
+R2
+histórico barato
+Shard
+plan 1k+ URLs
+Hoy (MVP)
+Un Orchestrator singleton, 5–100 URLs, cron cada 30 min, costo bajo.
+Escala media
+Sharding por hash + Queue con concurrency limit + Access.
+Enterprise
+Workflows, Vectorize, R2 analytics, LLM paid/fallback.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+08
+
+--- SLIDE 9 ---
+8. Seguridad
+Amenazas concretas y mitigaciones del diseño.
+Auth demo
+X-Auth-Token desde Secrets Store; endpoints /api protegidos.
+SSRF
+Solo HTTPS; bloquea localhost, privadas, IP literal y sufijos internos.
+Validación
+Zod para URL/label y queries parametrizadas en SQLite.
+XSS
+Diffs como texto; DOMPurify si se renderiza HTML.
+Prompt injection
+LLM solo resume diff; salida no ejecutable.
+Observabilidad
+AI Gateway y Workers logs sin imprimir secretos.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+09
+
+--- SLIDE 10 ---
+9. Riesgos y mitigaciones
+Qué puede fallar y cómo crece el diseño.
+Riesgo
+Mitigación
+Token compartido
+Cloudflare Access / OAuth
+Orchestrator singleton
+Sharding por hash de URL
+Browser Run quota
+Queue + concurrency limit
+OpenRouter free quota
+AI Gateway cache + fallback
+DNS rebinding SSRF
+Validación DNS/redirect post-MVP
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+10
+
+--- SLIDE 11 ---
+10. Lecciones aprendidas
+Qué nos dejó construir el sistema.
+Estado primero
+Diseñar dónde vive cada dato evita problemas de escalabilidad.
+SSRF > IA
+El riesgo principal fue permitir URLs arbitrarias, no llamar al LLM.
+Markdown gana
+Reduce ruido frente a HTML y facilita summaries útiles.
+Servicios administrados
+Aceleran el MVP, pero hay vendor lock-in que hay que reconocer.
+ADRs importan
+Documentar trade-offs prepara respuestas sólidas para evaluación.
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+11
+
+--- SLIDE 12 ---
+Entregables Canvas
+1. Presentación
+PPTX editable + PDF de respaldo
+20 minutos exactos con guion por sección.
+2. App/endpoint
+Worker público:
+competitor-pulse.eduardo-lalo1999.workers.dev
+Frontend:
+competitor-pulse.pages.dev
+3. Documento
+PDF final + Markdown fuente con arquitectura, decisiones, seguridad y escalabilidad.
+Repositorio: https://github.com/LaloLalo1999/competitor-pulse-lite
+Gracias
+CompetitorPulse Lite · Scalers 6 · Diseño de Sistemas Escalables
+12

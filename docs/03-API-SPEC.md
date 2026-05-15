@@ -123,25 +123,60 @@ Headers: X-Auth-Token
 }
 ```
 
+### Detalle de evento
+
+```
+GET /api/events/:eventId
+Headers: X-Auth-Token
+
+→ 200
+{
+  "event": {
+    "id": "evt-1",
+    "url_id": "abc-123",
+    "url": "https://vercel.com/pricing",
+    "label": "Vercel pricing",
+    "detected_at": 1747234567890,
+    "diff_size": 12,
+    "summary": "Cambio en pricing del plan Pro de $20 a $25/mes",
+    "model_used": "openrouter/free",
+    "r2_key_new": "snapshots/abc-123/1747234567890-deadbeef.md",
+    "diff_url": "/api/events/evt-1/diff",
+    "snapshot_url": "/api/snapshots?key=snapshots%2Fabc-123%2F1747234567890-deadbeef.md",
+    "previous_snapshot_url": null
+  }
+}
+
+→ 404 { "error": "event_not_found" }
+```
+
 ### Diff de un evento
 
 ```
-GET /api/urls/:id/diff/:event_id
+GET /api/events/:eventId/diff
 Headers: X-Auth-Token
 
 → 200 (text/plain)
 [contenido del diff]
+
+→ 404 { "error": "event_or_snapshot_not_found" }
 ```
 
 ### Snapshot raw
 
 ```
-GET /api/snapshots/:r2_key
+GET /api/snapshots?key=snapshots/{url_id}/{timestamp}-{hash}.md
+# también soporta GET /api/snapshots/snapshots/{url_id}/{timestamp}-{hash}.md
 Headers: X-Auth-Token
 
 → 200 (text/markdown)
 [markdown del snapshot]
+
+→ 400 { "error": "snapshot_key_required" }
+→ 404 { "error": "snapshot_not_found" }
 ```
+
+El Worker solo lee objetos cuyo key empiece con `snapshots/`, sin `..`, sin `//` y sin caracteres de control.
 
 ## 4. WebSocket
 
@@ -230,7 +265,7 @@ Headers:
 
 ```
 Access-Control-Allow-Origin: https://competitor-pulse.pages.dev
-Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS
+Access-Control-Allow-Methods: GET, POST, OPTIONS
 Access-Control-Allow-Headers: X-Auth-Token, Content-Type
 Access-Control-Max-Age: 86400
 ```
