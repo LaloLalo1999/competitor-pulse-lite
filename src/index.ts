@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireAuth } from "./auth";
 import { OrchestratorAgent } from "./orchestrator";
-import { createPostHogClient } from "./posthog";
 import { isAllowedUrl } from "./ssrf-filter";
 import type { Env } from "./types";
 
@@ -55,28 +54,7 @@ app.get("/", (c) => c.json({ name: "CompetitorPulse Lite", status: "ok" }));
 
 app.get("/health", (c) => c.json({ status: "ok", ts: Date.now() }));
 
-app.use("/api/*", async (c, next) => {
-  const result = await requireAuth(c, next);
-  if (result && (result.status === 401 || result.status === 403)) {
-    const ph = c.env.POSTHOG_API_KEY
-      ? createPostHogClient(c.env.POSTHOG_API_KEY, c.env.POSTHOG_HOST ?? "https://us.i.posthog.com")
-      : null;
-    if (ph) {
-      ph.capture({
-        distinctId: "server",
-        event: "request unauthorized",
-        properties: {
-          path: c.req.path,
-          method: c.req.method,
-          status: result.status,
-          $process_person_profile: false,
-        },
-      });
-      await ph.shutdown();
-    }
-  }
-  return result;
-});
+app.use("/api/*", requireAuth);
 
 app.get("/api/urls", async (c) => {
   const orchestrator = await getOrchestrator(c.env);
@@ -99,39 +77,8 @@ app.post("/api/urls", async (c) => {
   const orchestrator = await getOrchestrator(c.env);
 
   const result = await orchestrator.addUrl(parsed.data);
-  const ph = c.env.POSTHOG_API_KEY
-    ? createPostHogClient(c.env.POSTHOG_API_KEY, c.env.POSTHOG_HOST ?? "https://us.i.posthog.com")
-    : null;
-
   if (!result.ok) {
-    if (ph) {
-      ph.capture({
-        distinctId: "server",
-        event: "url already registered",
-        properties: {
-          url: parsed.data.url,
-          existing_id: result.existingId,
-          $process_person_profile: false,
-        },
-      });
-      await ph.shutdown();
-    }
     return c.json({ error: "URL already registered", id: result.existingId }, 409);
-  }
-
-  if (ph) {
-    ph.capture({
-      distinctId: "server",
-      event: "url added",
-      properties: {
-        url: result.url,
-        label: parsed.data.label ?? null,
-        id: result.id,
-        scraped_immediately: result.scraped_immediately,
-        $process_person_profile: false,
-      },
-    });
-    await ph.shutdown();
   }
 
   return c.json(
@@ -190,41 +137,13 @@ app.get("/api/snapshots/*", async (c) => {
 
 app.post("/api/run-round", async (c) => {
   const orchestrator = await getOrchestrator(c.env);
-  const roundResult = await orchestrator.runRound();
-
-  const ph = c.env.POSTHOG_API_KEY
-    ? createPostHogClient(c.env.POSTHOG_API_KEY, c.env.POSTHOG_HOST ?? "https://us.i.posthog.com")
-    : null;
-  if (ph) {
-    ph.capture({
-      distinctId: "server",
-      event: "scrape round completed",
-      properties: {
-        checked: roundResult.checked,
-        changed: roundResult.changed,
-        unchanged: roundResult.unchanged,
-        error_count: roundResult.errors.length,
-        triggered_by: "api",
-        $process_person_profile: false,
-      },
-    });
-    await ph.shutdown();
-  }
-
-  return c.json(roundResult);
+  return c.json(await orchestrator.runRound());
 });
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
-app.onError(async (error, c) => {
+app.onError((error, c) => {
   console.error(JSON.stringify({ level: "error", message: error.message, stack: error.stack }));
-  const ph = c.env.POSTHOG_API_KEY
-    ? createPostHogClient(c.env.POSTHOG_API_KEY, c.env.POSTHOG_HOST ?? "https://us.i.posthog.com")
-    : null;
-  if (ph) {
-    ph.captureException(error, "server");
-    await ph.shutdown();
-  }
   return c.json({ error: "internal_error" }, 500);
 });
 
@@ -236,25 +155,6 @@ export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledEvent, env: Env) {
     const orchestrator = await getOrchestrator(env);
-    const roundResult = await orchestrator.runRound();
-
-    const ph = env.POSTHOG_API_KEY
-      ? createPostHogClient(env.POSTHOG_API_KEY, env.POSTHOG_HOST ?? "https://us.i.posthog.com")
-      : null;
-    if (ph) {
-      ph.capture({
-        distinctId: "server",
-        event: "scrape round completed",
-        properties: {
-          checked: roundResult.checked,
-          changed: roundResult.changed,
-          unchanged: roundResult.unchanged,
-          error_count: roundResult.errors.length,
-          triggered_by: "cron",
-          $process_person_profile: false,
-        },
-      });
-      await ph.shutdown();
-    }
+    await orchestrator.runRound();
   }
 };
