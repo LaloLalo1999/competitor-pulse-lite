@@ -1,5 +1,6 @@
 import { getAgentByName } from "agents";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 import { requireAuth } from "./auth";
 import { OrchestratorAgent } from "./orchestrator";
@@ -9,6 +10,7 @@ import type { Env } from "./types";
 export { OrchestratorAgent };
 
 const app = new Hono<{ Bindings: Env }>();
+type AppContext = Context<{ Bindings: Env }>;
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:5173",
@@ -87,27 +89,43 @@ app.post("/api/urls", async (c) => {
   );
 });
 
-app.get("/api/events", async (c) => {
+async function listChangeEvents(c: AppContext) {
   const limit = Number(c.req.query("limit") ?? "25");
   const orchestrator = await getOrchestrator(c.env);
   return c.json(await orchestrator.listEvents(Number.isFinite(limit) ? limit : 25));
-});
+}
 
-app.get("/api/events/:eventId", async (c) => {
+async function getChangeEvent(c: AppContext) {
   const orchestrator = await getOrchestrator(c.env);
-  const event = await orchestrator.getEvent(c.req.param("eventId"));
+  const eventId = c.req.param("eventId");
+  if (!eventId) return c.json({ error: "event_id_required" }, 400);
+  const event = await orchestrator.getEvent(eventId);
   if (!event) return c.json({ error: "event_not_found" }, 404);
   return c.json({ event });
-});
+}
 
-app.get("/api/events/:eventId/diff", async (c) => {
+async function getChangeEventDiff(c: AppContext) {
   const orchestrator = await getOrchestrator(c.env);
-  const result = await orchestrator.getEventDiff(c.req.param("eventId"));
+  const eventId = c.req.param("eventId");
+  if (!eventId) return c.json({ error: "event_id_required" }, 400);
+  const result = await orchestrator.getEventDiff(eventId);
   if (!result) return c.json({ error: "event_or_snapshot_not_found" }, 404);
 
   c.header("Content-Type", "text/plain; charset=utf-8");
   return c.text(result.diff);
-});
+}
+
+app.get("/api/changes", listChangeEvents);
+
+app.get("/api/changes/:eventId", getChangeEvent);
+
+app.get("/api/changes/:eventId/diff", getChangeEventDiff);
+
+app.get("/api/events", listChangeEvents);
+
+app.get("/api/events/:eventId", getChangeEvent);
+
+app.get("/api/events/:eventId/diff", getChangeEventDiff);
 
 app.get("/api/snapshots", async (c) => {
   const key = c.req.query("key");

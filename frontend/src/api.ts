@@ -76,7 +76,7 @@ export async function fetchDashboardData(config: ApiConfig): Promise<DashboardDa
   const [health, urlResponse, eventResponse] = await Promise.all([
     request<Health>(config, '/health'),
     request<{ urls?: WatchedUrl[]; stats?: Stats }>(config, '/api/urls'),
-    request<{ events?: ChangeEvent[] }>(config, '/api/events?limit=30'),
+    request<{ events?: ChangeEvent[] }>(config, '/api/changes?limit=30'),
   ]);
 
   return {
@@ -99,7 +99,7 @@ export async function runRound(config: ApiConfig): Promise<RunRoundResult> {
 }
 
 export async function fetchEventDiff(config: ApiConfig, event: ChangeEvent): Promise<string> {
-  return requestText(config, `/api/events/${encodeURIComponent(event.id)}/diff`);
+  return requestText(config, `/api/changes/${encodeURIComponent(event.id)}/diff`);
 }
 
 async function request<T>(config: ApiConfig, path: string, init: RequestInit = {}): Promise<T> {

@@ -12,7 +12,7 @@ const makeFetch = () => vi.fn(async (input: RequestInfo | URL, init?: RequestIni
       stats: { total_urls: 1, total_scrapes: 7, total_changes: 3, total_llm_calls: 3 },
     });
   }
-  if (url.endsWith('/api/events?limit=30')) {
+  if (url.endsWith('/api/changes?limit=30')) {
     return Response.json({ events: [{ id: 'e1', url_id: 'u1', url: 'https://vercel.com/pricing', label: 'Vercel pricing', detected_at: 1778800000000, diff_size: 120, summary: 'Plan Pro changed.', model_used: 'openrouter/free', r2_key_prev: 'snapshots/u1/old.md', r2_key_new: 'snapshots/u1/new.md' }] });
   }
   if (url.endsWith('/api/run-round')) return Response.json({ checked: 1, changed: 1, unchanged: 0, errors: [] });

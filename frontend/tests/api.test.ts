@@ -18,7 +18,7 @@ describe('CompetitorPulse API client', () => {
       expect(init?.headers).toMatchObject({ 'X-Auth-Token': 'demo-token' });
       if (url.endsWith('/health')) return jsonResponse({ status: 'ok', ts: 1778800000000 });
       if (url.endsWith('/api/urls')) return jsonResponse({ urls: [{ id: 'u1', url: 'https://vercel.com/pricing', label: 'Vercel', status: 'active' }], stats: { total_urls: 1, total_scrapes: 4, total_changes: 2, total_llm_calls: 2 } });
-      if (url.endsWith('/api/events?limit=30')) return jsonResponse({ events: [{ id: 'e1', url_id: 'u1', url: 'https://vercel.com/pricing', label: 'Vercel', detected_at: 1778800000000, diff_size: 24, summary: 'Pricing copy changed.', model_used: 'openrouter/free', r2_key_new: 'snapshots/u1/latest.md' }] });
+      if (url.endsWith('/api/changes?limit=30')) return jsonResponse({ events: [{ id: 'e1', url_id: 'u1', url: 'https://vercel.com/pricing', label: 'Vercel', detected_at: 1778800000000, diff_size: 24, summary: 'Pricing copy changed.', model_used: 'openrouter/free', r2_key_new: 'snapshots/u1/latest.md' }] });
       throw new Error(`unexpected URL ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
